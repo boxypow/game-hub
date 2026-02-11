@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>A B C D</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@700&display=swap');
+
+body {
+  margin:0;
+  font-family: 'Orbitron', sans-serif;
+  background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+  color:white;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  height:100vh;
+  overflow:hidden;
+}
+
+#options {
+  position: relative;
+  width: 100%;
+  height: 50%;
+}
+
+button.option {
+  font-size:2.5rem;
+  padding:20px 60px;
+  cursor:pointer;
+  background: linear-gradient(45deg,#ff6ec4,#7873f5);
+  color:white;
+  border:none;
+  border-radius:15px;
+  user-select:none;
+  position: absolute;
+  transition: all 0.2s ease, transform 0.2s ease;
+  box-shadow:0 0 15px #ff6ec4, 0 0 30px #7873f5;
+}
+button.option:hover {
+  transform: scale(1.1);
+  box-shadow:0 0 25px #ff6ec4, 0 0 50px #7873f5;
+}
+
+#centerLetter {
+  font-size:4rem;
+  color:#00ff99;
+  text-shadow: 0 0 20px #00ff99, 0 0 40px #00ff99;
+  margin-top:30px;
+  text-align:center;
+  width:100%;
+  height:80px;
+  transition: all 0.2s ease;
+}
+
+#centerLetter.pop {
+  animation: pop 0.3s ease forwards;
+}
+
+@keyframes pop {
+  0% {transform: scale(1);}
+  50% {transform: scale(1.3);}
+  100% {transform: scale(1);}
+}
+
+#score { margin-top:20px; font-size:2.5rem; text-shadow: 0 0 10px white;}
+
+#controlButtons {
+  margin-top:50px;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  gap:60px;
+}
+
+#startBtn,#xBtn,#oBtn {
+  font-size:2rem;
+  padding:15px 40px;
+  border-radius:12px;
+  cursor:pointer;
+  transition: all 0.2s ease;
+  font-weight:bold;
+  box-shadow: 0 0 15px #fff, 0 0 30px #fff inset;
+}
+#startBtn { background: linear-gradient(45deg,#ff512f,#dd2476); color:white; }
+#startBtn:hover { transform: scale(1.05); box-shadow: 0 0 25px #ff512f, 0 0 50px #dd2476 inset; }
+#xBtn { background: linear-gradient(45deg,#ff416c,#ff4b2b); color:white; display:none; }
+#xBtn:hover { transform: scale(1.05); box-shadow:0 0 25px #ff416c,0 0 50px #ff4b2b inset; }
+#oBtn { background: linear-gradient(45deg,#00c6ff,#0072ff); color:white; display:none; }
+#oBtn:hover { transform: scale(1.05); box-shadow:0 0 25px #00c6ff,0 0 50px #0072ff inset; }
+
+</style>
+</head>
+<body>
+
+<div id="options"></div>
+<div id="centerLetter"></div>
+
+<div id="controlButtons">
+  <button id="xBtn">X</button>
+  <button id="startBtn">START</button>
+  <button id="oBtn">O</button>
+</div>
+
+<div id="score">Score: 0</div>
+
+<script>
+const answers = ["A","B","C","D"];
+const optionsEl = document.getElementById("options");
+const centerLetter = document.getElementById("centerLetter");
+const xBtn = document.getElementById("xBtn");
+const oBtn = document.getElementById("oBtn");
+const startBtn = document.getElementById("startBtn");
+const scoreEl = document.getElementById("score");
+
+let totalScore = 0;
+let countdownInterval = null;
+let startTime = 0;
+let pendingPoints = 0;
+
+// Four safe zones (no overlap)
+function getSafeZones() {
+  return [
+    {top:[10,30], left:[10,40]},
+    {top:[10,30], left:[50,80]},
+    {top:[30,50], left:[10,40]},
+    {top:[30,50], left:[50,80]}
+  ];
+}
+
+function startRound(){
+  optionsEl.innerHTML = "";
+  centerLetter.innerText = "";
+  centerLetter.classList.remove("pop");
+  xBtn.style.display = "none";
+  oBtn.style.display = "none";
+  startBtn.disabled = true;
+  pendingPoints = 1000;
+  startTime = performance.now();
+
+  const zones = getSafeZones();
+
+  answers.forEach((ans,i)=>{
+    const btn = document.createElement("button");
+    btn.className="option";
+    btn.innerText = ans;
+
+    const zone = zones[i];
+    const top = Math.random()*(zone.top[1]-zone.top[0]) + zone.top[0];
+    const left = Math.random()*(zone.left[1]-zone.left[0]) + zone.left[0];
+
+    btn.style.top = top + "%";
+    btn.style.left = left + "%";
+
+    btn.onclick = ()=>{
+      const elapsed = (performance.now() - startTime)/1000;
+      pendingPoints = Math.max(100, Math.round(1000 * (1 - elapsed/10)));
+      clearInterval(countdownInterval);
+      centerLetter.innerText = ans;
+      centerLetter.style.fontSize = "5rem";
+      centerLetter.classList.add("pop");
+      optionsEl.querySelectorAll("button").forEach(b=>b.remove());
+      xBtn.style.display="inline-block";
+      oBtn.style.display="inline-block";
+    };
+
+    optionsEl.appendChild(btn);
+  });
+
+  countdownInterval = setInterval(()=>{
+    const elapsed = (performance.now() - startTime)/1000;
+    if(elapsed >= 10){
+      clearInterval(countdownInterval);
+      pendingPoints = 100;
+      centerLetter.innerText = "-";
+      optionsEl.querySelectorAll("button").forEach(b=>b.remove());
+      xBtn.style.display="inline-block";
+      oBtn.style.display="inline-block";
+    }
+  },50);
+}
+
+xBtn.onclick = ()=>{
+  totalScore -= pendingPoints;
+  scoreEl.innerText = "Score: " + totalScore;
+  resetRound();
+};
+
+oBtn.onclick = ()=>{
+  totalScore += pendingPoints;
+  scoreEl.innerText = "Score: " + totalScore;
+  resetRound();
+};
+
+function resetRound(){
+  xBtn.style.display="none";
+  oBtn.style.display="none";
+  centerLetter.innerText="";
+  centerLetter.style.fontSize = "4rem";
+  centerLetter.classList.remove("pop");
+  startBtn.disabled=false;
+}
+
+startBtn.addEventListener("click", startRound);
+</script>
+
+</body>
+</html>

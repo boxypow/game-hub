@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>🐶 Dog Race</title>
+<style>
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-family: Arial, sans-serif;
+    background-color: #f0f8ff;
+    padding: 20px;
+  }
+  h1 { margin-bottom: 5px; }
+  #winner {
+    font-size: 24px;
+    font-weight: bold;
+    margin-bottom: 20px;
+    min-height: 60px;
+    text-align: center;
+    line-height: 1.6;
+  }
+  .tracks-container {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    width: 100%;
+    max-width: 1100px;
+  }
+  .track {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px;
+    border-radius: 20px;
+  }
+  .block {
+    width: 80px;
+    height: 70px; /* slightly taller so full-body emojis fit better */
+    border-radius: 18px;
+    background-color: #cfa45d;
+    border: 2px solid #8b5a2b;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    font-size: 48px;
+    overflow: hidden;
+  }
+  .start-line {
+    background: repeating-linear-gradient(
+      to right,
+      white,
+      white 5px,
+      #cfa45d 5px,
+      #cfa45d 10px
+    );
+  }
+  .dog-container {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .finish {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    grid-template-rows: repeat(4, 1fr);
+  }
+  .finish div { width: 100%; height: 100%; }
+  .black-square { background-color: black; }
+  .white-square { background-color: white; }
+  .dice {
+    width: 60px;
+    height: 60px;
+    background-color: white;
+    border: 2px solid #333;
+    border-radius: 8px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    padding: 5px;
+    box-sizing: border-box;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    justify-self: center;
+    align-self: center;
+    background-color: black;
+  }
+  /* responsive tweak: shrink blocks on small screens */
+  @media (max-width: 700px) {
+    .block { width: 56px; height: 56px; font-size: 36px; }
+    .dice { width: 48px; height: 48px; }
+  }
+</style>
+</head>
+<body>
+
+<h1>🐶 Dog Race</h1>
+<p id="winner"></p>
+<div class="tracks-container" id="tracksContainer"></div>
+
+<script>
+const tracksContainer = document.getElementById('tracksContainer');
+const winner = document.getElementById('winner');
+
+const totalBlocks = 12;
+const players = [
+  { color: '#6fa08c', name: 'Green', dog: '🐕' },        // Dog (full-body)
+  { color: '#6b8bd3', name: 'Blue', dog: '🐕‍🦺' },    // Service Dog
+  { color: '#e5d36b', name: 'Yellow', dog: '🦮' },     // Guide Dog
+  { color: '#d36b6b', name: 'Red', dog: '🐩' }         // Poodle
+];
+
+// Dice faces limited to 1–3
+const dicePositions = {
+  1: [4],
+  2: [0, 8],
+  3: [0, 4, 8],
+};
+
+const tracks = [];
+let finishOrder = [];
+
+players.forEach((player, index) => {
+  const trackDiv = document.createElement('div');
+  trackDiv.classList.add('track');
+  trackDiv.style.backgroundColor = player.color;
+
+  const diceBlock = document.createElement('div');
+  diceBlock.classList.add('dice');
+  diceBlock.id = `dice-${index}`;
+  trackDiv.appendChild(diceBlock);
+
+  // build all blocks (0 = start, 12 = finish)
+  for (let i = 0; i <= totalBlocks; i++) {
+    const block = document.createElement('div');
+    block.classList.add('block');
+
+    if (i === 0) block.classList.add('start-line');
+    if (i === totalBlocks) {
+      block.classList.add('finish');
+      for (let r = 0; r < 4; r++) {
+        for (let c = 0; c < 8; c++) {
+          const square = document.createElement('div');
+          square.classList.add((r + c) % 2 === 0 ? 'black-square' : 'white-square');
+          block.appendChild(square);
+        }
+      }
+    }
+
+    const dogContainer = document.createElement('div');
+    dogContainer.classList.add('dog-container');
+    block.appendChild(dogContainer);
+    trackDiv.appendChild(block);
+  }
+
+  const dogDiv = document.createElement('div');
+  dogDiv.id = `dog-${index}`;
+  dogDiv.textContent = player.dog;
+  dogDiv.style.fontSize = '48px';
+  dogDiv.style.position = 'absolute';
+  dogDiv.style.zIndex = '10';
+  dogDiv.style.transform = 'scaleX(-1)'; // flip so dog faces left
+
+  // place the dog on the START LINE (block index 0)
+  // trackDiv.children[1] is the first block element after the diceBlock
+  trackDiv.children[1].firstChild.appendChild(dogDiv);
+
+  tracksContainer.appendChild(trackDiv);
+
+  tracks.push({
+    diceBlock,
+    dogDiv,
+    position: 0,
+    totalBlocks: totalBlocks,
+    colorName: player.name
+  });
+
+  showDiceFace(diceBlock, 1);
+});
+
+function showDiceFace(diceBlock, num) {
+  diceBlock.innerHTML = '';
+  for (let i = 0; i < 9; i++) {
+    const dot = document.createElement('div');
+    dot.classList.add('dot');
+    if (!dicePositions[num].includes(i)) dot.style.backgroundColor = 'transparent';
+    diceBlock.appendChild(dot);
+  }
+}
+
+function moveDog(track) {
+  const steps = Math.ceil(Math.random() * 3); // roll 1–3
+  showDiceFace(track.diceBlock, steps);
+  let newPos = track.position + steps;
+  if (newPos > track.totalBlocks) newPos = track.totalBlocks;
+
+  // the blocks are after the dice element; find the correct block element
+  const endBlock = track.dogDiv.parentElement.parentElement.parentElement.children[newPos + 1];
+
+  if (newPos === track.totalBlocks) {
+    track.dogDiv.style.fontSize = '36px';
+    if (!finishOrder.includes(track.colorName)) {
+      finishOrder.push(track.colorName);
+      updateWinnerText();
+    }
+  } else {
+    track.dogDiv.style.fontSize = '48px';
+  }
+
+  endBlock.firstChild.appendChild(track.dogDiv);
+  track.position = newPos;
+}
+
+function updateWinnerText() {
+  const positions = ['first', 'second', 'third', 'fourth'];
+  // Ensure specific order appears if less than 4 finished: show only finished entries
+  winner.innerHTML = finishOrder.map((name, i) => `${name} is ${positions[i]}`).join('<br>');
+}
+
+// attach click handlers
+tracks.forEach(track => {
+  track.diceBlock.addEventListener('click', () => {
+    if (track.position >= track.totalBlocks) return;
+    moveDog(track);
+  });
+});
+</script>
+
+</body>
+</html>

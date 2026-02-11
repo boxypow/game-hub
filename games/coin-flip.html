@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Coin Flip</title>
+<style>
+  body {
+    margin: 0;
+    background: radial-gradient(circle at center, #222, #000);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    perspective: 1000px;
+    overflow: hidden;
+  }
+
+  .coin-container {
+    width: 150px;
+    height: 150px;
+    position: relative;
+    cursor: pointer;
+  }
+
+  .coin {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    position: relative;
+    transform-style: preserve-3d;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.5);
+    transition: none;
+  }
+
+  .face {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    backface-visibility: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: "Arial Black", sans-serif;
+    font-size: 28px;
+    color: #111;
+    letter-spacing: 1px;
+    border: 3px solid #ccc;
+    box-shadow: inset 0 0 12px #999;
+  }
+
+  .front {
+    background: radial-gradient(circle at 30% 30%, #fefefe, #c0c0c0, #8c8c8c);
+  }
+
+  .back {
+    background: radial-gradient(circle at 70% 70%, #fefefe, #c0c0c0, #8c8c8c);
+    transform: rotateX(180deg);
+  }
+
+  .edge {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    border: 2px solid #bbb;
+    background: transparent;
+    transform: translateZ(-3px);
+  }
+
+  .coin-container:hover .coin {
+    box-shadow: 0 0 30px rgba(255, 255, 255, 0.3);
+  }
+</style>
+</head>
+<body>
+
+<div class="coin-container" id="coinContainer">
+  <div class="coin" id="coin">
+    <div class="face front">YES</div>
+    <div class="face back">NO</div>
+    <div class="edge"></div>
+  </div>
+</div>
+
+<script>
+const coin = document.getElementById('coin');
+const container = document.getElementById('coinContainer');
+
+container.addEventListener('click', () => {
+  if (coin.classList.contains('flipping')) return;
+  coin.classList.add('flipping');
+
+  const isYes = Math.random() < 0.5;
+  const spinX = 720 + Math.random() * 1440;
+  const spinY = 360 + Math.random() * 720;
+
+  // Fly up
+  coin.style.transition = 'transform 1s cubic-bezier(0.25, 1, 0.5, 1)';
+  coin.style.transform = `translateY(-120px) rotateX(${spinX}deg) rotateY(${spinY}deg)`;
+
+  setTimeout(() => {
+    // Land
+    const finalX = isYes ? 0 : 180;
+    coin.style.transition = 'transform 0.6s ease-out';
+    coin.style.transform = `translateY(0) rotateX(${finalX}deg)`;
+
+    setTimeout(() => coin.classList.remove('flipping'), 600);
+  }, 1000);
+});
+</script>
+
+</body>
+</html>

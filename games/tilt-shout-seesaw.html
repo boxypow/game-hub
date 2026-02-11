@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Marble Tilt</title>
+<style>
+  body {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    background: #ddd;
+    font-family: sans-serif;
+  }
+  h1 {
+    margin-bottom: 20px;
+    color: #222;
+  }
+  #gameCanvas {
+    background: #c2a073;
+    border: 2px solid #8a5a34;
+    border-radius: 10px;
+    box-shadow: inset 0 4px 8px rgba(0,0,0,0.2);
+  }
+  #resetBtn {
+    margin-top: 20px;
+    padding: 10px 20px;
+    font-size: 18px;
+    border: none;
+    border-radius: 8px;
+    background-color: #3399ff;
+    color: white;
+    cursor: pointer;
+  }
+  #resetBtn:hover {
+    background-color: #267acc;
+  }
+</style>
+</head>
+<body>
+
+<h1>Marble Tilt</h1>
+<canvas id="gameCanvas" width="800" height="400"></canvas>
+<button id="resetBtn">Reset</button>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const resetBtn = document.getElementById('resetBtn');
+
+// See-saw properties
+let seesaw = {
+  x: canvas.width/2,
+  y: canvas.height/2 + 50,
+  width: 500,
+  height: 20,
+  angle: 0
+};
+
+// Pivot
+let pivot = {
+  x: canvas.width/2,
+  y: canvas.height/2 + 60,
+  radius: 25
+};
+
+// Ball properties
+let ball = {
+  radius: 20,
+  offset: 0,
+  targetOffset: 0,
+  moving: false
+};
+
+let winner = '';
+
+function drawBall(x, y, radius) {
+  ctx.beginPath();
+  ctx.fillStyle = '#0033cc';
+  ctx.arc(x, y, radius, 0, Math.PI*2);
+  ctx.fill();
+}
+
+function drawSeesaw() {
+  ctx.save();
+  ctx.translate(seesaw.x, seesaw.y);
+  ctx.rotate(seesaw.angle * Math.PI/180);
+
+  // Plank
+  ctx.fillStyle = '#8b5a2b';
+  ctx.fillRect(-seesaw.width/2, -seesaw.height/2, seesaw.width, seesaw.height);
+
+  // Ball
+  let ballX = ball.offset;
+  let ballY = -seesaw.height/2 - ball.radius;
+  drawBall(ballX, ballY, ball.radius);
+
+  ctx.restore();
+
+  // Pivot
+  ctx.beginPath();
+  ctx.arc(pivot.x, pivot.y, pivot.radius, 0, Math.PI*2);
+  ctx.fillStyle = '#5a3e1b';
+  ctx.fill();
+
+  // Draw winner messages on left/right sides
+  if (!ball.moving && (ball.offset === seesaw.width/2 - ball.radius || ball.offset === -seesaw.width/2 + ball.radius)) {
+    ctx.fillStyle = '#222';
+    ctx.font = '36px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    if (ball.offset < 0) {
+      // Left win
+      ctx.fillText('Left Wins!', 100, canvas.height/2);
+    } else {
+      // Right win
+      ctx.fillText('Right Wins!', canvas.width - 100, canvas.height/2);
+    }
+  }
+}
+
+function update() {
+  if(ball.moving) {
+    const speed = 0.5;
+    const distance = ball.targetOffset - ball.offset;
+    if(Math.abs(distance) <= speed) {
+      ball.offset = ball.targetOffset;
+      ball.moving = false;
+      winner = ball.offset > 0 ? 'Right' : 'Left';
+    } else {
+      ball.offset += speed * Math.sign(distance);
+      winner = '';
+    }
+    seesaw.angle = 15 * Math.sign(distance);
+  } else if (!winner) {
+    seesaw.angle = 0;
+  }
+}
+
+function loop() {
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  update();
+  drawSeesaw();
+  requestAnimationFrame(loop);
+}
+
+canvas.addEventListener('click', (e)=>{
+  if(winner) return;
+
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+
+  if(x < canvas.width/2) {
+    ball.targetOffset = -seesaw.width/2 + ball.radius;
+  } else {
+    ball.targetOffset = seesaw.width/2 - ball.radius;
+  }
+  ball.moving = true;
+});
+
+resetBtn.addEventListener('click', () => {
+  ball.offset = 0;
+  ball.targetOffset = 0;
+  ball.moving = false;
+  seesaw.angle = 0;
+  winner = '';
+});
+
+loop();
+</script>
+
+</body>
+</html>

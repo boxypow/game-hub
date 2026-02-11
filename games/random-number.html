@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Random Number Generator</title>
+<style>
+  body {
+    font-family: "Segoe UI", Arial, sans-serif;
+    background: #e6edf3;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    margin: 0;
+  }
+
+  .wrapper {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    gap: 40px;
+  }
+
+  .container, .used-section {
+    background: #f9fafb;
+    padding: 25px 35px;
+    border-radius: 16px;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+    transition: all 0.3s ease;
+  }
+
+  .container:hover, .used-section:hover {
+    box-shadow: 0 6px 20px rgba(0,0,0,0.12);
+  }
+
+  .container {
+    text-align: center;
+    width: 300px;
+  }
+
+  h2 {
+    color: #2c3e50;
+    margin-bottom: 15px;
+  }
+
+  input[type="number"] {
+    width: 80px;
+    padding: 6px;
+    margin: 5px;
+    border-radius: 8px;
+    border: 1px solid #cdd5df;
+    text-align: center;
+    background: #fff;
+    font-size: 1em;
+    color: #2c3e50;
+  }
+
+  button {
+    background: #5a8dee;
+    color: #fff;
+    border: none;
+    padding: 10px 22px;
+    margin-top: 10px;
+    margin-inline: 5px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 1em;
+    transition: background 0.3s ease;
+  }
+
+  button:hover {
+    background: #497edb;
+  }
+
+  #result {
+    font-size: 2em;
+    margin-top: 18px;
+    color: #1e293b;
+  }
+
+  label {
+    display: block;
+    margin-top: 12px;
+    color: #334155;
+    font-size: 0.95em;
+  }
+
+  .used-section {
+    width: 250px;
+    text-align: center;
+  }
+
+  .used-section h3 {
+    margin-top: 0;
+    color: #1e293b;
+  }
+
+  #usedNumbers {
+    max-height: 300px;
+    overflow-y: auto;
+    text-align: center;
+    padding: 10px;
+    font-size: 1em;
+    color: #444;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  #usedNumbers span {
+    display: inline-block;
+    background: #dee5ef;
+    margin: 4px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    color: #1e293b;
+    font-weight: 500;
+  }
+
+  /* Scrollbar styling */
+  #usedNumbers::-webkit-scrollbar {
+    width: 6px;
+  }
+  #usedNumbers::-webkit-scrollbar-thumb {
+    background-color: #c2c9d3;
+    border-radius: 3px;
+  }
+
+  /* Responsive layout */
+  @media (max-width: 700px) {
+    body {
+      height: auto;
+      padding: 40px 0;
+    }
+    .wrapper {
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="wrapper">
+  <div class="container">
+    <h2>🎲 Random Number Generator</h2>
+    <div>
+      <input type="number" id="min" placeholder="Min">
+      <input type="number" id="max" placeholder="Max">
+    </div>
+    
+    <label>
+      <input type="checkbox" id="noRepeat" checked>
+      No Repeats
+    </label>
+    
+    <button onclick="generateNumber()">Generate</button>
+    <button onclick="resetNumbers()">Reset</button>
+    
+    <div id="result">-</div>
+  </div>
+
+  <div class="used-section">
+    <h3>Used Numbers</h3>
+    <div id="usedNumbers"></div>
+  </div>
+</div>
+
+<script>
+  let usedNumbers = [];
+
+  function generateNumber() {
+    const min = parseInt(document.getElementById('min').value);
+    const max = parseInt(document.getElementById('max').value);
+    const noRepeat = document.getElementById('noRepeat').checked;
+
+    if (isNaN(min) || isNaN(max) || min > max) {
+      alert("Please enter valid minimum and maximum values.");
+      return;
+    }
+
+    const range = max - min + 1;
+    if (noRepeat && usedNumbers.length >= range) {
+      alert("All numbers have been used!");
+      return;
+    }
+
+    let num;
+    do {
+      num = Math.floor(Math.random() * range) + min;
+    } while (noRepeat && usedNumbers.includes(num));
+
+    if (noRepeat) usedNumbers.push(num);
+
+    document.getElementById('result').textContent = num;
+    updateUsedNumbersDisplay();
+  }
+
+  function updateUsedNumbersDisplay() {
+    const container = document.getElementById('usedNumbers');
+    container.innerHTML = "";
+    const reversed = [...usedNumbers].reverse();
+
+    reversed.forEach(n => {
+      const span = document.createElement('span');
+      span.textContent = n;
+      container.appendChild(span);
+    });
+  }
+
+  function resetNumbers() {
+    usedNumbers = [];
+    document.getElementById('result').textContent = '-';
+    document.getElementById('usedNumbers').innerHTML = '';
+  }
+</script>
+
+</body>
+</html>

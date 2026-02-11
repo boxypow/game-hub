@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fireworks</title>
+<style>
+body {
+  margin: 0;
+  font-family: 'Comic Sans MS', cursive, sans-serif;
+  background: linear-gradient(to top, #000022, #000044);
+  color: #fff;
+  overflow: hidden;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+h1 {
+  color: #ffdd33;
+  text-shadow: 2px 2px #000;
+  margin: 20px 0 10px 0;
+  text-align: center;
+}
+
+.controls {
+  position: absolute;
+  top: 50%;
+  right: 100px;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  z-index: 2;
+}
+
+.slots {
+  display: grid;
+  grid-template-columns: repeat(3, 40px);
+  grid-template-rows: repeat(4, 40px);
+  grid-gap: 10px;
+  margin-bottom: 15px;
+}
+
+.slot {
+  width: 40px;
+  height: 40px;
+  background: #ffcc00;
+  border-radius: 50%;
+  cursor: pointer;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-weight: bold;
+  color: #333;
+  box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+  font-size: 18px;
+  transition: transform 0.1s, background 0.2s;
+}
+
+.slot:hover { transform: scale(1.1); background: #ffdd33; }
+.slot.used { background: #999; cursor: not-allowed; }
+
+button {
+  padding: 8px 15px;
+  font-size: 16px;
+  background: #ff4500;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  color: white;
+  box-shadow: 0 3px 6px rgba(0,0,0,0.3);
+}
+
+button:hover { background: #ff6347; }
+
+.city {
+  position: absolute;
+  bottom: 0;
+  display: flex;
+  align-items: flex-end;
+  z-index: 1;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.building {
+  background: #111;
+  margin-right: 2px;
+  border-top-left-radius: 2px;
+  border-top-right-radius: 2px;
+  position: relative;
+}
+
+.window {
+  position: absolute;
+  width: 4px;
+  height: 6px;
+  background: #333;
+  top: 0;
+  left: 0;
+}
+
+.firecracker {
+  position: absolute;
+  width: 15px;
+  height: 30px;
+  border-radius: 4px;
+  background: linear-gradient(to bottom, #cc0000 0%, #990000 100%);
+  border: 2px solid #660000;
+  transition: bottom 0.8s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+  z-index: 2;
+}
+
+.firecracker::before {
+  content: '';
+  position: absolute;
+  top: -5px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 3px;
+  height: 5px;
+  background: #333;
+  border-radius: 2px;
+}
+
+.firecracker.launched { transform: translateX(-50%) rotate(10deg); }
+
+.spark {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  animation: explode 1s linear forwards;
+  z-index: 3;
+}
+
+@keyframes explode {
+  0% { transform: translate(0,0) scale(1); opacity: 1; }
+  100% { transform: translate(var(--x), var(--y)) scale(0.5); opacity: 0; }
+}
+
+.star {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  background: white;
+  border-radius: 50%;
+  opacity: 0.8;
+  animation: twinkle 2s infinite alternate;
+}
+
+@keyframes twinkle { 0% { opacity: 0.3; } 100% { opacity: 1; } }
+
+#gameOver {
+  position: absolute;
+  top: 30%;
+  width: 100%;
+  text-align: center;
+  font-size: 80px;
+  color: red;
+  text-shadow: 3px 3px #000;
+  display: none;
+  z-index: 5;
+}
+</style>
+</head>
+<body>
+
+<h1>🎆 Fireworks 🎆</h1>
+<div id="gameOver">GAME OVER</div>
+
+<div class="controls">
+  <div class="slots" id="slots"></div>
+  <button id="resetBtn">Reset</button>
+</div>
+
+<div class="city" id="city"></div>
+
+<script>
+const totalSlots = 12;
+const slotsContainer = document.getElementById('slots');
+const resetBtn = document.getElementById('resetBtn');
+const city = document.getElementById('city');
+const gameOver = document.getElementById('gameOver');
+let triggerSlot;
+let buildings = [];
+
+// Stars
+function createStars(){
+  document.querySelectorAll('.star').forEach(s=>s.remove());
+  for (let i = 0; i < 100; i++) {
+    const star = document.createElement('div');
+    star.className = 'star';
+    star.style.top = `${Math.random() * window.innerHeight}px`;
+    star.style.left = `${Math.random() * window.innerWidth}px`;
+    star.style.width = `${Math.random() * 2 + 1}px`;
+    star.style.height = star.style.width;
+    document.body.appendChild(star);
+  }
+}
+
+// Generate city skyline
+function generateCity() {
+  city.innerHTML = '';
+  buildings = [];
+  const cityWidth = window.innerWidth * 0.6;
+  let x = 0;
+  while (x < cityWidth) {
+    const building = document.createElement('div');
+    const w = 20 + Math.random()*40;
+    const h = 50 + Math.random()*150;
+    building.className = 'building';
+    building.style.width = w+'px';
+    building.style.height = h+'px';
+    for(let y=10;y<h-10;y+=15){
+      for(let wx=3;wx<w-3;wx+=10){
+        const win = document.createElement('div');
+        win.className='window';
+        win.style.top = y+'px';
+        win.style.left = wx+'px';
+        if(Math.random()<0.5) win.style.background='#ffd700';
+        building.appendChild(win);
+      }
+    }
+    city.appendChild(building);
+    buildings.push(building);
+    x += w+2;
+  }
+}
+
+// Firecracker (dynamite)
+function createFirecracker(x){
+  const f = document.createElement('div');
+  f.className='firecracker';
+  f.style.left = x+'px';
+  f.style.bottom='0px';
+  city.appendChild(f);
+  return f;
+}
+
+// Launch firecracker
+function launchFirecracker(x, showGameOver=false){
+  const f = createFirecracker(x);
+  const maxHeight = Math.max(...buildings.map(b=>b.getBoundingClientRect().height));
+  const burstHeight = maxHeight + 100 + Math.random()*50;
+
+  setTimeout(()=>{
+    f.classList.add('launched');
+    f.style.bottom = burstHeight+'px';
+    setTimeout(()=>{
+      const fRect = f.getBoundingClientRect();
+      const cityRect = city.getBoundingClientRect();
+      createFirework(fRect.left + fRect.width/2, fRect.top + fRect.height/2, cityRect);
+      f.remove();
+      if(showGameOver) gameOver.style.display='block';
+    },800);
+  },100);
+}
+
+// Firework explosion
+function createFirework(cx, cy, cityRect){
+  const usedX = [];
+  for(let i=0;i<40;i++){
+    const s = document.createElement('div');
+    s.className='spark';
+    s.style.background=`hsl(${Math.random()*360},100%,50%)`;
+    let xOffset;
+    do{
+      xOffset = (Math.random()-0.5)*200;
+      if(cx+xOffset<cityRect.left) xOffset = cityRect.left-cx;
+      if(cx+xOffset>cityRect.right) xOffset = cityRect.right-cx;
+    } while(usedX.includes(Math.round(xOffset)));
+    usedX.push(Math.round(xOffset));
+    s.style.left=cx-3+'px';
+    s.style.top=cy-3+'px';
+    s.style.setProperty('--x', xOffset+'px');
+    s.style.setProperty('--y', -(Math.random()*150+50)+'px');
+    document.body.appendChild(s);
+    setTimeout(()=>s.remove(),1200);
+  }
+}
+
+// Init game
+function initGame(){
+  gameOver.style.display='none';
+  document.querySelectorAll('.firecracker').forEach(f=>f.remove());
+  document.querySelectorAll('.spark').forEach(s=>s.remove());
+  createStars();
+  generateCity();
+  triggerSlot = Math.floor(Math.random()*totalSlots);
+  slotsContainer.innerHTML='';
+  for(let i=0;i<totalSlots;i++){
+    const slot=document.createElement('div');
+    slot.className='slot';
+    slot.textContent=i+1;
+    slot.addEventListener('click',()=>{
+      if(slot.classList.contains('used')) return;
+      slot.classList.add('used');
+      if(i===triggerSlot){
+        // 5 fireworks
+        const mainX = window.innerWidth/2;
+        launchFirecracker(mainX, true);
+        const usedB = [];
+        for(let j=0;j<4;j++){
+          let b;
+          do { b=buildings[Math.floor(Math.random()*buildings.length)]; } 
+          while(usedB.includes(b));
+          usedB.push(b);
+          launchFirecracker(b.offsetLeft+b.offsetWidth/2);
+        }
+      }
+    });
+    slotsContainer.appendChild(slot);
+  }
+}
+
+resetBtn.addEventListener('click', initGame);
+initGame();
+</script>
+</body>
+</html>

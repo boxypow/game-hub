@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Nesting Eggs</title>
+<style>
+  body {
+    margin: 0;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #ffe6e6, #fff8cc, #e6ffe6, #dce6ff, #f0d6ff);
+    font-family: "Poppins", sans-serif;
+    gap: 20px;
+  }
+
+  .dolls-row {
+    display: flex;
+    gap: 100px;
+    justify-content: center;
+  }
+
+  .doll-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .doll {
+    width: 200px;
+    height: 260px;
+    border-radius: 45% 45% 30% 30% / 60% 60% 40% 40%;
+    border: 3px solid #000; /* Black outline */
+    box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+    transition: all 0.6s ease, box-shadow 0.3s ease;
+    cursor: pointer;
+    background: #fff;
+  }
+
+  .doll:hover {
+    box-shadow: 0 0 30px rgba(0,0,0,0.25);
+  }
+
+  .message {
+    font-size: 2rem;
+    color: #4caf50;
+    font-weight: bold;
+    opacity: 0;
+    transition: opacity 0.6s ease, text-shadow 0.6s ease;
+  }
+
+  .show {
+    opacity: 1;
+    text-shadow: 0 0 15px #4caf50, 0 0 25px #4caf50;
+  }
+
+  button {
+    margin-top: 25px;
+    padding: 10px 25px;
+    font-size: 1rem;
+    background-color: #ff85c0;
+    color: white;
+    border: none;
+    border-radius: 12px;
+    cursor: pointer;
+    box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+    transition: background-color 0.3s ease;
+  }
+
+  button:hover {
+    background-color: #ff57a1;
+  }
+</style>
+</head>
+<body>
+
+  <div class="dolls-row">
+    <div class="doll-container">
+      <div class="doll" id="doll1"></div>
+      <div class="message" id="message1">You Win!</div>
+    </div>
+    <div class="doll-container">
+      <div class="doll" id="doll2"></div>
+      <div class="message" id="message2">You Win!</div>
+    </div>
+  </div>
+
+  <button id="resetBtn">Reset</button>
+
+<script>
+const colors = [
+  "#ff7f7f", // Brighter pastel red
+  "#ffb27f", // Brighter pastel orange
+  "#fff59c", // Softer yellow
+  "#8ce8a0", // Pastel green
+  "#80d4ff", // Pastel blue
+  "#b39aff", // Pastel indigo
+  "#e599ff"  // Pastel violet
+];
+
+let winnerDeclared = false;
+
+function setupDoll(doll, message) {
+  return {
+    doll,
+    message,
+    index: 0,
+    scale: 1,
+    update() {
+      doll.style.background = `linear-gradient(180deg, ${colors[this.index]}, ${colors[this.index]}cc)`;
+      doll.style.transform = `scale(${this.scale})`;
+      doll.style.boxShadow = `0 10px 25px rgba(0,0,0,0.15), 0 0 15px ${colors[this.index]}50`;
+    },
+    click() {
+      if (winnerDeclared) return;
+      if (this.index < colors.length - 1) {
+        this.index++;
+        this.scale -= 0.1;
+        this.update();
+      } else {
+        this.scale = 0.7;
+        this.index = colors.length - 1;
+        this.update();
+        this.message.classList.add("show");
+        this.doll.style.cursor = "default";
+        winnerDeclared = true;
+      }
+    },
+    reset() {
+      this.index = 0;
+      this.scale = 1;
+      this.update();
+      this.message.classList.remove("show");
+      this.doll.style.cursor = "pointer";
+    }
+  };
+}
+
+const doll1 = setupDoll(document.getElementById("doll1"), document.getElementById("message1"));
+const doll2 = setupDoll(document.getElementById("doll2"), document.getElementById("message2"));
+
+// Initialize dolls
+doll1.update();
+doll2.update();
+
+doll1.doll.addEventListener("click", () => doll1.click());
+doll2.doll.addEventListener("click", () => doll2.click());
+
+// Reset button
+document.getElementById("resetBtn").addEventListener("click", () => {
+  winnerDeclared = false;
+  doll1.reset();
+  doll2.reset();
+});
+</script>
+
+</body>
+</html>

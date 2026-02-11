@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tic-Tac-Toe</title>
+<style>
+  body {
+    font-family: "Poppins", Arial, sans-serif;
+    background: #f3f4f6;
+    color: #111827;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-top: 30px;
+    height: 100vh;
+    margin: 0;
+  }
+
+  h1 { margin-bottom: 10px; }
+
+  .top-controls {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+
+  .top-controls button {
+    padding: 8px 18px;
+    border: none;
+    background: #2563eb;
+    color: white;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: 0.25s;
+  }
+
+  .top-controls button.active {
+    background: #1d4ed8;
+    transform: scale(1.05);
+  }
+
+  .status {
+    margin-bottom: 20px;
+    font-size: 1.1rem;
+    height: 25px;
+  }
+
+  .board {
+    display: grid;
+    grid-template-columns: repeat(3, 110px);
+    grid-template-rows: repeat(3, 110px);
+    gap: 10px;
+  }
+
+  .cell {
+    background: white;
+    border: 2px solid #d1d5db;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 3rem;
+    font-weight: 600;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: background 0.25s, transform 0.15s;
+  }
+
+  .cell:hover {
+    background: #e5e7eb;
+  }
+
+  .cell.selected {
+    outline: 4px solid #facc15;
+    transform: scale(1.05);
+  }
+
+  .cell.win {
+    background: #10b981;
+    color: white;
+    animation: pulse 1s infinite alternate;
+  }
+
+  @keyframes pulse {
+    from { transform: scale(1); }
+    to { transform: scale(1.05); }
+  }
+
+  #reset {
+    margin-top: 20px;
+    background: #2563eb;
+    color: white;
+    border: none;
+    border-radius: 10px;
+    padding: 10px 24px;
+    font-size: 1rem;
+    cursor: pointer;
+  }
+
+  #reset:hover {
+    background: #1d4ed8;
+  }
+</style>
+</head>
+<body>
+
+<h1>Tic-Tac-Toe</h1>
+
+<div class="top-controls">
+  <button id="btnX" class="active">Play as X</button>
+  <button id="btnO">Play as O</button>
+</div>
+
+<div class="status" id="status">Turn: X</div>
+
+<div class="board" id="board"></div>
+
+<button id="reset">Reset</button>
+
+<script>
+  const board = document.getElementById("board");
+  const statusText = document.getElementById("status");
+  const btnX = document.getElementById("btnX");
+  const btnO = document.getElementById("btnO");
+  const resetBtn = document.getElementById("reset");
+
+  let cells = [];
+  let currentPlayer = "X";
+  let selectedCell = null;
+  let gameOver = false;
+
+  function getPositions(symbol) {
+    return cells
+      .map((c, i) => (c.textContent === symbol ? i : null))
+      .filter(i => i !== null);
+  }
+
+  const winningCombos = [
+    [0,1,2],[3,4,5],[6,7,8],
+    [0,3,6],[1,4,7],[2,5,8],
+    [0,4,8],[2,4,6]
+  ];
+
+  // Build grid
+  for (let i = 0; i < 9; i++) {
+    const cell = document.createElement("div");
+    cell.classList.add("cell");
+    cell.dataset.index = i;
+    cell.addEventListener("click", handleClick);
+    board.appendChild(cell);
+    cells.push(cell);
+  }
+
+  btnX.addEventListener("click", () => {
+    currentPlayer = "X";
+    btnX.classList.add("active");
+    btnO.classList.remove("active");
+    statusText.textContent = "Turn: X";
+    selectedCell = null;
+    clearSelection();
+  });
+
+  btnO.addEventListener("click", () => {
+    currentPlayer = "O";
+    btnO.classList.add("active");
+    btnX.classList.remove("active");
+    statusText.textContent = "Turn: O";
+    selectedCell = null;
+    clearSelection();
+  });
+
+  function handleClick(e) {
+    if (gameOver) return;
+    const cell = e.target;
+    const index = parseInt(cell.dataset.index);
+    const symbol = cell.textContent;
+
+    const currentPieces = getPositions(currentPlayer);
+
+    // Select your own piece if you already have 3
+    if (symbol === currentPlayer) {
+      if (selectedCell === cell) {
+        cell.classList.remove("selected");
+        selectedCell = null;
+      } else {
+        clearSelection();
+        cell.classList.add("selected");
+        selectedCell = cell;
+      }
+      return;
+    }
+
+    // Empty cell clicked
+    if (symbol === "" && !selectedCell) {
+      if (currentPieces.length < 3) {
+        cell.textContent = currentPlayer;
+      } else {
+        statusText.textContent = `You already have 3 pieces! Select one to move.`;
+        return;
+      }
+    } 
+    else if (symbol === "" && selectedCell) {
+      selectedCell.textContent = "";
+      cell.textContent = currentPlayer;
+      selectedCell.classList.remove("selected");
+      selectedCell = null;
+    }
+
+    // Check win
+    if (checkWin(currentPlayer)) {
+      highlightWin(currentPlayer);
+      statusText.textContent = `${currentPlayer} Wins! 🎉`;
+      gameOver = true;
+      return;
+    }
+
+    statusText.textContent = `Turn: ${currentPlayer}`;
+  }
+
+  function clearSelection() {
+    cells.forEach(c => c.classList.remove("selected"));
+  }
+
+  function checkWin(player) {
+    const playerMoves = getPositions(player);
+    return winningCombos.some(combo =>
+      combo.every(i => playerMoves.includes(i))
+    );
+  }
+
+  function highlightWin(player) {
+    const playerMoves = getPositions(player);
+    for (const combo of winningCombos) {
+      if (combo.every(i => playerMoves.includes(i))) {
+        combo.forEach(i => cells[i].classList.add("win"));
+        break;
+      }
+    }
+  }
+
+  resetBtn.addEventListener("click", () => {
+    cells.forEach(c => {
+      c.textContent = "";
+      c.classList.remove("win", "selected");
+    });
+    selectedCell = null;
+    gameOver = false;
+    currentPlayer = "X";
+    btnX.classList.add("active");
+    btnO.classList.remove("active");
+    statusText.textContent = "Turn: X";
+  });
+</script>
+
+</body>
+</html>

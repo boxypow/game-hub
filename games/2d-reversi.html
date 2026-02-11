@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reversi</title>
+<style>
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    background-color: #2e7d32;
+    font-family: Arial, sans-serif;
+    color: #fff;
+    margin: 0;
+    padding: 20px;
+  }
+  h1 {
+    margin-bottom: 5px;
+  }
+  #info {
+    margin-bottom: 20px;
+    font-size: 18px;
+  }
+  #board {
+    display: grid;
+    grid-template-columns: repeat(8, 50px);
+    grid-template-rows: repeat(8, 50px);
+  }
+  .cell {
+    width: 50px;
+    height: 50px;
+    background-color: #388e3c;
+    border: 2px solid black;
+    border-radius: 4px;
+    position: relative;
+    cursor: pointer;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  .piece {
+    width: 80%;
+    height: 80%;
+    border-radius: 50%;
+  }
+  .black {
+    background-color: black;
+  }
+  .white {
+    background-color: white;
+  }
+  button {
+    margin-top: 20px;
+    padding: 10px 20px;
+    font-size: 16px;
+    border: none;
+    border-radius: 5px;
+    background-color: #1b5e20;
+    color: white;
+    cursor: pointer;
+  }
+  button:hover {
+    background-color: #2e7d32;
+  }
+</style>
+</head>
+<body>
+
+<h1>Reversi</h1>
+<div id="info">Current Player: Black</div>
+<div id="board"></div>
+<button onclick="resetGame()">Reset</button>
+
+<script>
+const boardElement = document.getElementById('board');
+const infoElement = document.getElementById('info');
+
+let board = [];
+const SIZE = 8;
+let currentPlayer = 'black';
+
+// Directions to check flips
+const directions = [
+  [-1, -1], [-1, 0], [-1, 1],
+  [0, -1],          [0, 1],
+  [1, -1],  [1, 0], [1, 1]
+];
+
+// Initialize board
+function initBoard() {
+  board = Array(SIZE).fill(null).map(() => Array(SIZE).fill(null));
+  board[3][3] = 'white';
+  board[4][4] = 'white';
+  board[3][4] = 'black';
+  board[4][3] = 'black';
+}
+
+// Render board
+function renderBoard() {
+  boardElement.innerHTML = '';
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+      cell.dataset.row = r;
+      cell.dataset.col = c;
+      cell.addEventListener('click', () => handleMove(r, c));
+      if (board[r][c]) {
+        const piece = document.createElement('div');
+        piece.className = `piece ${board[r][c]}`;
+        cell.appendChild(piece);
+      }
+      boardElement.appendChild(cell);
+    }
+  }
+  updateInfo();
+}
+
+// Check if move is valid
+function validMove(r, c, player) {
+  if (board[r][c]) return false;
+  for (let [dr, dc] of directions) {
+    let i = r + dr, j = c + dc;
+    let foundOpponent = false;
+    while (i >= 0 && i < SIZE && j >= 0 && j < SIZE) {
+      if (!board[i][j]) break;
+      if (board[i][j] !== player) {
+        foundOpponent = true;
+      } else {
+        if (foundOpponent) return true;
+        break;
+      }
+      i += dr;
+      j += dc;
+    }
+  }
+  return false;
+}
+
+// Flip pieces
+function flipPieces(r, c, player) {
+  for (let [dr, dc] of directions) {
+    let piecesToFlip = [];
+    let i = r + dr, j = c + dc;
+    while (i >= 0 && i < SIZE && j >= 0 && j < SIZE) {
+      if (!board[i][j]) break;
+      if (board[i][j] !== player) {
+        piecesToFlip.push([i, j]);
+      } else {
+        for (let [x, y] of piecesToFlip) {
+          board[x][y] = player;
+        }
+        break;
+      }
+      i += dr;
+      j += dc;
+    }
+  }
+}
+
+// Handle move
+function handleMove(r, c) {
+  if (!validMove(r, c, currentPlayer)) return;
+  board[r][c] = currentPlayer;
+  flipPieces(r, c, currentPlayer);
+  switchPlayer();
+  renderBoard();
+  checkGameOver();
+}
+
+// Switch player
+function switchPlayer() {
+  currentPlayer = currentPlayer === 'black' ? 'white' : 'black';
+  if (!hasValidMove(currentPlayer)) {
+    currentPlayer = currentPlayer === 'black' ? 'white' : 'black';
+    if (!hasValidMove(currentPlayer)) {
+      endGame();
+    }
+  }
+}
+
+// Check if player has any valid moves
+function hasValidMove(player) {
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      if (validMove(r, c, player)) return true;
+    }
+  }
+  return false;
+}
+
+// Update info text
+function updateInfo() {
+  infoElement.textContent = `Current Player: ${capitalize(currentPlayer)}`;
+}
+
+// Capitalize first letter
+function capitalize(str) {
+  return str.charAt(0).toUpperCase() + str.slice(1);
+}
+
+// Check game over
+function checkGameOver() {
+  if (!hasValidMove('black') && !hasValidMove('white')) {
+    endGame();
+  }
+}
+
+// End game
+function endGame() {
+  const blackCount = board.flat().filter(p => p === 'black').length;
+  const whiteCount = board.flat().filter(p => p === 'white').length;
+  let result = '';
+  if (blackCount > whiteCount) result = 'Black Wins!';
+  else if (whiteCount > blackCount) result = 'White Wins!';
+  else result = 'It\'s a Tie!';
+  infoElement.textContent = `${result} (Black: ${blackCount}, White: ${whiteCount})`;
+}
+
+// Reset game
+function resetGame() {
+  initBoard();
+  currentPlayer = 'black';
+  renderBoard();
+}
+
+// Start game
+initBoard();
+renderBoard();
+</script>
+
+</body>
+</html>

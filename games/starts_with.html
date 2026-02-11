@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Starts with, Ends with</title>
+<style>
+  body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: #f5f5f5;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    margin: 0;
+  }
+
+  h1 {
+    color: #333;
+    margin-bottom: 40px;
+    text-shadow: 1px 1px 2px #aaa;
+  }
+
+  .letters-container {
+    display: flex;
+    gap: 40px;
+    margin-bottom: 30px;
+  }
+
+  .letter-card {
+    width: 120px;
+    height: 120px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 72px;
+    font-weight: bold;
+    color: #fff;
+    background: #111;
+    border-radius: 16px;
+    box-shadow: 0 0 20px #00ccff, 0 0 40px #00ccff, 0 0 60px #00ccff inset;
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+
+  .letter-card:hover {
+    transform: scale(1.05);
+    box-shadow: 0 0 30px #00ddff, 0 0 50px #00ddff, 0 0 70px #00ddff inset;
+  }
+
+  .buttons-container {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  button {
+    padding: 14px 28px;
+    font-size: 18px;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    font-weight: bold;
+    transition: transform 0.1s, box-shadow 0.1s;
+  }
+
+  button:hover {
+    transform: scale(1.05);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+  }
+
+  #firstBtn { background-color: #00ccff; color: white; }
+  #lastBtn { background-color: #66ff99; color: white; }
+  #resetBtn { background-color: #ff6666; color: white; margin-top: 30px; }
+
+</style>
+</head>
+<body>
+
+<h1>Starts with, Ends with</h1>
+
+<div class="letters-container">
+  <div class="letter-card" id="firstLetter">?</div>
+  <div class="letter-card" id="lastLetter">?</div>
+</div>
+
+<div class="buttons-container">
+  <button id="firstBtn">Starts with</button>
+  <button id="lastBtn">Ends with</button>
+</div>
+
+<button id="resetBtn">Reset</button>
+
+<script>
+// Weighted letters for common English words
+const firstLetterWeights = {
+    'T': 16, 'S': 14, 'C': 10, 'B': 9, 'M': 8, 'A': 7, 'R': 7,
+    'W': 6, 'P': 6, 'D': 5, 'H': 5, 'L': 4, 'F': 4, 'G': 3,
+    'N': 3, 'I': 3, 'O': 3, 'E': 2, 'Y': 2
+};
+
+const lastLetterWeights = {
+    'E': 18, 'S': 14, 'D': 12, 'T': 10, 'N': 9, 'Y': 8, 'R': 7,
+    'L': 6, 'H': 4, 'M': 3
+};
+
+// Weighted random selection function
+function weightedChoice(weightDict) {
+    const letters = Object.keys(weightDict);
+    const weights = Object.values(weightDict);
+    let sum = weights.reduce((a,b) => a + b, 0);
+    let rand = Math.random() * sum;
+    for(let i=0; i<letters.length; i++){
+        if(rand < weights[i]){
+            return letters[i];
+        }
+        rand -= weights[i];
+    }
+    return letters[letters.length-1];
+}
+
+// Button handlers
+document.getElementById("firstBtn").addEventListener("click", () => {
+    document.getElementById("firstLetter").textContent = weightedChoice(firstLetterWeights);
+});
+
+document.getElementById("lastBtn").addEventListener("click", () => {
+    document.getElementById("lastLetter").textContent = weightedChoice(lastLetterWeights);
+});
+
+document.getElementById("resetBtn").addEventListener("click", () => {
+    document.getElementById("firstLetter").textContent = '?';
+    document.getElementById("lastLetter").textContent = '?';
+});
+</script>
+
+</body>
+</html>

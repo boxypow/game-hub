@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Press Your Luck</title>
+<style>
+  :root{
+    --bg:#0b1020; --panel:#101734; --accent:#f7c948; --accent2:#ff6b6b; --good:#19c37d; --muted:#c4c7cf;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:radial-gradient(1200px 700px at 50% -10%, #172248, #090e1c 55%, #060914);color:#f5f7fb;}
+  .wrap{max-width:1100px;margin:22px auto;padding:16px}
+  h1{font-weight:800;letter-spacing:.5px;margin:0 0 10px;font-size:28px;text-align:center}
+  .sub{opacity:.8;text-align:center;margin-bottom:16px}
+
+  .game{display:grid;grid-template-columns: 1.4fr .9fr; gap:18px; align-items:start}
+
+  /* BOARD */
+  .board{display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(5,1fr);gap:8px; aspect-ratio:1; background:linear-gradient(180deg,#0f1636,#0a0f22); padding:10px; border-radius:18px; position:relative; box-shadow:0 10px 30px rgba(0,0,0,.45) inset,0 8px 30px rgba(0,0,0,.35)}
+  .tile{background:linear-gradient(180deg, #1b285a, #0c1230); border-radius:12px; display:flex; align-items:center; justify-content:center; padding:6px; position:relative; border:2px solid #24306e; box-shadow: inset 0 2px 8px rgba(0,0,0,.4)}
+  .tile .content{ text-align:center; }
+  .label{font-size:14px; opacity:.9}
+  .value{font-size:22px; font-weight:800; margin-top:2px}
+  .img{font-size:28px; line-height:1}
+  .center{grid-column:3; grid-row:3; background:radial-gradient(circle at 50% 35%, #ffefad, #eab308 50%, #b45309 70%, #7c2d12); border:3px solid #f59e0b; color:#111; text-shadow:0 1px 0 #ffe08a}
+  .logo{font-weight:900; font-size:18px; letter-spacing:.6px}
+  .logo strong{display:block;font-size:22px}
+
+  /* Border bulbs */
+  .bulbs{position:absolute; inset:-8px; pointer-events:none}
+  .bulb{position:absolute; width:14px; height:14px; border-radius:50%; background:#333; box-shadow:0 0 0 2px #0006, 0 0 10px #000}
+  .bulb.on{background:var(--accent); box-shadow:0 0 0 2px #0006, 0 0 16px var(--accent)}
+
+  /* CONTROLS */
+  .side{display:flex; flex-direction:column; gap:12px}
+  .card{background:#0e1538; border:1px solid #1b2452; border-radius:16px; padding:14px; box-shadow:0 8px 24px rgba(0,0,0,.35)}
+  .players{display:grid; grid-template-columns:1fr; gap:10px}
+  .player{display:grid; grid-template-columns:auto 1fr auto; gap:10px; align-items:center; padding:10px; border-radius:12px; border:1px solid #1f285a; background: linear-gradient(180deg,#0f173a,#0b1230)}
+  .badge{width:34px; height:34px; border-radius:10px; display:grid; place-items:center; font-weight:800}
+  .p0{background:#2dd4bf;color:#112}
+  .p1{background:#60a5fa;color:#112}
+  .p2{background:#fda4af;color:#112}
+  .meta{display:flex; gap:12px; font-size:13px; opacity:.95}
+  .score{font-weight:900; font-size:20px}
+  .active{outline:2px solid var(--accent); box-shadow:0 0 0 3px #0007 inset}
+  .name{font-weight:700}
+  .whammies{font-size:16px}
+  .controls{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+  button{appearance:none; border:0; border-radius:12px; padding:10px 12px; font-weight:900; letter-spacing:.3px; cursor:pointer; background:linear-gradient(180deg,#fef08a,#facc15); color:#111; box-shadow:0 6px 0 #b45309, 0 10px 18px rgba(0,0,0,.4)}
+  button:active{transform:translateY(2px); box-shadow:0 4px 0 #b45309, 0 8px 16px rgba(0,0,0,.35)}
+  .danger{background:linear-gradient(180deg,#fecaca,#f87171); box-shadow:0 6px 0 #b91c1c}
+  .secondary{background:linear-gradient(180deg,#dbeafe,#93c5fd); box-shadow:0 6px 0 #1d4ed8}
+  .muted{background:linear-gradient(180deg,#e5e7eb,#cbd5e1); box-shadow:0 6px 0 #6b7280}
+  .row{display:flex; gap:10px; flex-wrap:wrap; align-items:center}
+  .tiny{font-size:12px; opacity:.9}
+
+  .footer{margin-top:10px; text-align:center; opacity:.7; font-size:12px}
+
+  /* Highlight ring for active tile */
+  .ring{position:absolute; inset:0; border:3px solid var(--accent); border-radius:12px; pointer-events:none; box-shadow:0 0 18px rgba(247,201,72,.7)}
+
+  /* Tooltip style for last hit */
+  .toast{ position:fixed; left:50%; top:14px; transform:translateX(-50%); background:#0f172a; border:1px solid #24304f; color:#e2e8f0; padding:10px 14px; border-radius:12px; box-shadow:0 10px 20px rgba(0,0,0,.35); opacity:0; transition:.25s ease; font-weight:700 }
+  .toast.show{ opacity:1 }
+
+  /* Tip panel style */
+  #shortcutsCard {
+    background:#0e1538;
+    border:1px solid #1b2452;
+    border-radius:16px;
+    padding:12px 14px;
+    box-shadow:0 8px 24px rgba(0,0,0,.35);
+    font-size:14px;
+    line-height:1.4;
+    opacity:0.85;
+  }
+
+  @media (max-width:980px){
+    .game{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Press Your Luck</h1>
+    <div class="sub">A fan-made game</div>
+   
+    <div class="game">
+      <div class="board" id="board">
+        <div class="bulbs" id="bulbs"></div>
+      </div>
+
+      <div class="side">
+        <div class="card">
+          <div class="players" id="players"></div>
+        </div>
+
+        <!-- Tip panel -->
+        <div class="card" id="shortcutsCard">
+          <strong>Tip:</strong> [S]pin, [Space] Stop, [N]ext Player, [R]eroll Board, [E]dit Names
+        </div>
+
+        <div class="card">
+          <div class="controls">
+            <button id="spinBtn">SPIN</button>
+            <button id="stopBtn" class="danger">STOP!</button>
+            <button id="nextBtn" class="secondary">NEXT PLAYER</button>
+            <button id="rerollBtn" class="muted">REROLL BOARD</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="row">
+            <button id="addSpin">+ Spin</button>
+            <button id="passSpin" class="secondary">Pass Spin</button>
+            <button id="resetBtn" class="muted">Reset Game</button>
+          </div>
+        </div>
+        <div class="footer">Made for classroom & party fun. © You.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <!-- Sounds -->
+  <audio id="sndSpin" src="https://actions.google.com/sounds/v1/cartoon/wood_plank_flicks.ogg"></audio>
+  <audio id="sndCycle" src="https://actions.google.com/sounds/v1/cartoon/woodpecker.ogg"></audio>
+  <audio id="sndStop" src="https://actions.google.com/sounds/v1/cartoon/pop.ogg"></audio>
+  <audio id="sndWhammy" src="https://actions.google.com/sounds/v1/cartoon/clang_and_wobble.ogg"></audio>
+  <audio id="sndWin" src="https://actions.google.com/sounds/v1/cartoon/slide_whistle.ogg"></audio>
+
+<script>
+(function(){
+  const boardEl = document.getElementById('board');
+  const playersEl = document.getElementById('players');
+  const toastEl = document.getElementById('toast');
+
+  const sndSpin = document.getElementById('sndSpin');
+  const sndCycle = document.getElementById('sndCycle');
+  const sndStop = document.getElementById('sndStop');
+  const sndWhammy = document.getElementById('sndWhammy');
+  const sndWin = document.getElementById('sndWin');
+
+  const borderPath = [0,1,2,3,4,9,14,19,24,23,22,21,20,15,10,5];
+  const centerIndex = 12;
+  const IMG = {whammy:'💥', prize:'🎁', spin:'🌀', add2:'➕', pass:'➡️', bank:'💰'};
+
+  let players = [
+    {name:'Player 1', color:'p0', score:0, spins:0, passed:0, whammies:0, out:false},
+    {name:'Player 2', color:'p1', score:0, spins:0, passed:0, whammies:0, out:false},
+    {name:'Player 3', color:'p2', score:0, spins:0, passed:0, whammies:0, out:false},
+  ];
+  let current = 0;
+
+  let tiles = Array(25).fill(null).map((_,i)=>({kind:'cash', amount:0, label:'', icon:''}));
+
+  function buildGrid(){
+    boardEl.innerHTML = '<div class="bulbs" id="bulbs"></div>';
+    tiles.forEach((t,i)=>{
+      const tile = document.createElement('div');
+      tile.className = 'tile' + (i===centerIndex?' center':'');
+      tile.dataset.i = i;
+      if(i===centerIndex){
+        tile.innerHTML = '<div class="content logo"><strong>PRESS</strong> YOUR LUCK</div>';
+      } else {
+        tile.innerHTML = '<div class="content"><div class="img"></div><div class="label"></div><div class="value"></div><div class="ring" style="display:none"></div></div>';
+      }
+      boardEl.appendChild(tile);
+    });
+    buildBulbs();
+  }
+
+  function buildBulbs(){
+    const bulbs = document.getElementById('bulbs');
+    bulbs.innerHTML = '';
+    const count = 40;
+    for(let i=0;i<count;i++){
+      const b = document.createElement('div');
+      b.className = 'bulb';
+      const t = i / count;
+      let x,y;
+      if(t < .25){ x = t/.25*100; y = 0; }
+      else if(t < .5){ x = 100; y = (t-.25)/.25*100; }
+      else if(t < .75){ x = 100-(t-.5)/.25*100; y = 100; }
+      else { x = 0; y = 100-(t-.75)/.25*100; }
+      b.style.left = `calc(${x}% - 7px)`; b.style.top = `calc(${y}% - 7px)`;
+      bulbs.appendChild(b);
+    }
+  }
+  window.addEventListener('resize', buildBulbs);
+
+  const cashValues = [300,350,400,500,550,600,750,800,900,1000,1250,1500,1750,2000,2500];
+  function randomOf(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+
+  function rerollBoard(){
+    tiles = tiles.map((t,i)=>{
+      if(i===centerIndex) return t;
+      const r = Math.random();
+      if(r<0.15) return {kind:'whammy', label:'WHAMMY!', icon:IMG.whammy};
+      else if(r<0.30) return {kind:'spin', label:'ADD A SPIN', icon:IMG.spin, amount:1};
+      else if(r<0.38) return {kind:'pass', label:'PASS 1 SPIN', icon:IMG.pass, amount:1};
+      else if(r<0.46) return {kind:'prize', label:'PRIZE', icon:IMG.prize, amount:randomOf([600,800,1000,1200,1500])};
+      else return {kind:'cash', label:'CASH', icon:IMG.bank, amount: randomOf(cashValues)};
+    });
+    renderTiles();
+  }
+
+  function renderTiles(){
+    tiles.forEach((t,i)=>{
+      if(i===centerIndex) return;
+      const el = boardEl.querySelector(`.tile[data-i="${i}"]`);
+      if(!el) return;
+      el.querySelector('.img').textContent = t.icon||'';
+      el.querySelector('.label').textContent = t.label||'';
+      el.querySelector('.value').textContent = t.amount?`$${t.amount.toLocaleString()}`:'';
+    });
+  }
+
+  function showToast(msg){ toastEl.textContent = msg; toastEl.classList.add('show'); setTimeout(()=>toastEl.classList.remove('show'),1200); }
+
+  function renderPlayers(){
+    playersEl.innerHTML = '';
+    players.forEach((p,idx)=>{
+      const div = document.createElement('div');
+      div.className = 'player'+(idx===current?' active':'');
+      div.innerHTML = `
+        <div class="badge ${p.color}">${idx+1}</div>
+        <div>
+          <div class="name" contenteditable="true" data-idx="${idx}">${p.name}</div>
+          <div class="meta">
+            <div>💵 <span class="score">$${p.score.toLocaleString()}</span></div>
+            <div>🌀 Spins: <strong>${p.spins}</strong>${p.passed?` (→${p.passed})`:''}</div>
+            <div class="whammies">💥 Whammies: <strong>${p.whammies}</strong></div>
+          </div>
+        </div>
+        <div>${p.out?'<span class="tiny">OUT</span>':''}</div>
+      `;
+      playersEl.appendChild(div);
+    });
+    playersEl.querySelectorAll('.name').forEach(n=>{ n.addEventListener('blur', e=>{ const idx = Number(e.target.dataset.idx); players[idx].name = e.target.textContent.trim()||`Player ${idx+1}`; })});
+  }
+
+  let spinning=false, cycleIdx=0, cycleTimer=null, speed=100, cyclesDone=0;
+
+  function startSpin(){
+    if(spinning) return;
+    const p = players[current];
+    if(p.out){ showToast(`${p.name} is OUT`); return; }
+    if(p.passed>0) p.passed--; else if(p.spins>0) p.spins--; else { showToast('No spins left!'); renderPlayers(); return; }
+    renderPlayers();
+    sndSpin.currentTime=0; sndSpin.play();
+    spinning=true; cyclesDone=0; speed=90+Math.random()*50;
+    cycle();
+  }
+
+  function cycle(){
+    glowBulbs();
+    const prev = borderPath[(cycleIdx-1+borderPath.length)%borderPath.length];
+    const next = borderPath[cycleIdx%borderPath.length];
+    setHighlight(prev,false); setHighlight(next,true);
+    if(Math.random()<0.4) shuffleSomeTiles();
+    cycleIdx=(cycleIdx+1)%borderPath.length; cyclesDone++;
+    sndCycle.currentTime=0; sndCycle.play();
+    cycleTimer = setTimeout(cycle, speed);
+  }
+
+  function setHighlight(idx,on){ const tile = boardEl.querySelector(`.tile[data-i="${idx}"] .ring`); if(tile) tile.style.display = on?'block':'none'; }
+
+  function stopSpin(){
+    if(!spinning) return;
+    clearTimeout(cycleTimer);
+    spinning=false;
+    sndStop.currentTime=0; sndStop.play();
+    let steps = Math.floor(6+Math.random()*10);
+    function ease(){
+      const prev = borderPath[(cycleIdx-1+borderPath.length)%borderPath.length];
+      const next = borderPath[cycleIdx%borderPath.length];
+      setHighlight(prev,false); setHighlight(next,true);
+      cycleIdx=(cycleIdx+1)%borderPath.length;
+      steps--; speed += 40;
+      if(steps>0) cycleTimer=setTimeout(ease,speed);
+      else { landOn(borderPath[(cycleIdx-1+borderPath.length)%borderPath.length]); }
+    }
+    ease();
+  }
+
+  function landOn(idx){
+    const p = players[current]; const t = tiles[idx]; if(!t){ showToast('Empty'); return; }
+    if(t.kind==='whammy'){ p.score=0; p.whammies+=1; sndWhammy.currentTime=0; sndWhammy.play(); showToast(`${p.name} hit a WHAMMY!`); if(p.whammies>=4){ p.out=true; showToast(`${p.name} is OUT (4 whammies)`);} }
+    else { p.score += t.amount||0; sndWin.currentTime=0; sndWin.play(); showToast(`${p.name} +$${(t.amount||0).toLocaleString()}`);}
+    renderPlayers();
+  }
+
+  function nextLivePlayer(){ for(let i=1;i<=players.length;i++){ const n=(current+i)%players.length; if(!players[n].out) return n;} return current; }
+  function nextPlayer(){ current=nextLivePlayer(); renderPlayers(); }
+
+  function shuffleSomeTiles(){
+    for(let k=0;k<3;k++){
+      const idx=randomOf(borderPath); const r=Math.random();
+      if(r<0.2) tiles[idx]={kind:'whammy',label:'WHAMMY!',icon:IMG.whammy};
+      else if(r<0.4) tiles[idx]={kind:'cash',label:'CASH',icon:IMG.bank,amount:randomOf(cashValues)};
+      else if(r<0.6) tiles[idx]={kind:'prize',label:'PRIZE',icon:IMG.prize,amount:randomOf([600,800,1200,1500])};
+      else if(r<0.8) tiles[idx]={kind:'spin',label:'ADD A SPIN',icon:IMG.spin,amount:1};
+      else tiles[idx]={kind:'pass',label:'PASS 1 SPIN',icon:IMG.pass,amount:1};
+    }
+    renderTiles();
+  }
+
+  function resetGame(){ players = players.map((p,i)=>({name:`Player ${i+1}`,color:p.color,score:0,spins:5,passed:0,whammies:0,out:false})); current=0; rerollBoard(); renderPlayers(); }
+
+  let bulbTick=0; function glowBulbs(){ const bulbs=document.querySelectorAll('.bulb'); bulbs.forEach((b,i)=>b.classList.toggle('on',(i+bulbTick)%3===0)); bulbTick=(bulbTick+1)%3; if(!spinning){ bulbs.forEach((b,i)=>b.classList.toggle('on',i%4===0)); } }
+  setInterval(glowBulbs,150);
+
+  buildGrid(); rerollBoard(); renderPlayers();
+
+  document.getElementById('spinBtn').onclick=startSpin;
+  document.getElementById('stopBtn').onclick=stopSpin;
+  document.getElementById('nextBtn').onclick=nextPlayer;
+  document.getElementById('rerollBtn').onclick=()=>{if(!spinning) rerollBoard();};
+  document.getElementById('addSpin').onclick=()=>{players[current].spins++; renderPlayers();};
+  document.getElementById('passSpin').onclick=()=>{const to=nextLivePlayer(); if(to!==current && players[current].spins>0){ players[current].spins--; players[to].passed++; renderPlayers(); showToast(`Passed 1 spin → ${players[to].name}`);}};
+  document.getElementById('resetBtn').onclick=resetGame;
+
+  window.addEventListener('keydown',(e)=>{
+    if(e.key==='s'||e.key==='S') startSpin();
+    if(e.code==='Space'){ e.preventDefault(); stopSpin(); }
+    if(e.key==='n'||e.key==='N') nextPlayer();
+    if(e.key==='r'||e.key==='R'){ if(!spinning) rerollBoard(); }
+    if(e.key==='e'||e.key==='E'){ const nameEl=playersEl.querySelectorAll('.name')[current]; if(nameEl){ nameEl.focus(); document.execCommand('selectAll',false,null); } }
+  });
+
+})();
+</script>
+</body>
+</html>

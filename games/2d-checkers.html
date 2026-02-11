@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2D Checkers</title>
+<style>
+body {
+  background-color: #555;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-family: Arial, sans-serif;
+  margin: 0;
+  min-height: 100vh;
+}
+h1 { color: #fff; margin: 20px; }
+#turnLabel {
+  color: #fff;
+  margin-bottom: 10px;
+  font-size: 1.5em;
+  font-weight: bold;
+}
+#board {
+  display: grid;
+  grid-template-columns: repeat(8, 70px);
+  grid-template-rows: repeat(8, 70px);
+  gap: 0;
+  border: 3px solid #444;
+}
+.cell {
+  width: 70px;
+  height: 70px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+.light { background-color: #f0e4c3; }
+.dark { background-color: #b58f6f; }
+.piece {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: transform 0.3s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  font-size: 1.2em;
+}
+.red { background-color: #b53939; }
+.black { background-color: #333; }
+.king::after {
+  content: "👑";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -55%);
+  font-size: 1.5em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  line-height: 1;
+}
+.highlight { background-color: #88ff88 !important; }
+#resetBtn {
+  margin-top: 20px;
+  padding: 10px 20px;
+  font-size: 1.2em;
+  cursor: pointer;
+  border: none;
+  border-radius: 5px;
+  background-color: #888;
+  color: #fff;
+  transition: background-color 0.3s ease;
+}
+#resetBtn:hover { background-color: #aaa; }
+</style>
+</head>
+<body>
+
+<h1>2D Checkers</h1>
+<div id="turnLabel">Black's turn</div>
+<div id="board"></div>
+<button id="resetBtn">Reset</button>
+
+<script>
+const board = document.getElementById('board');
+const turnLabel = document.getElementById('turnLabel');
+const resetBtn = document.getElementById('resetBtn');
+const SIZE = 8;
+let boardState = [];
+let selectedPiece = null;
+let currentPlayer = 'black';
+
+// --- Functions ---
+function createBoard() {
+  board.innerHTML = '';
+  boardState = [];
+  for(let r=0; r<SIZE; r++){
+    const row = [];
+    for(let c=0; c<SIZE; c++){
+      const cell = document.createElement('div');
+      cell.classList.add('cell', (r+c)%2===0 ? 'light' : 'dark');
+      cell.dataset.row = r;
+      cell.dataset.col = c;
+      board.appendChild(cell);
+      row.push(null);
+    }
+    boardState.push(row);
+  }
+}
+
+function addPiece(r,c,color){
+  const piece = document.createElement('div');
+  piece.classList.add('piece', color);
+  piece.dataset.row=r;
+  piece.dataset.col=c;
+  board.children[r*SIZE+c].appendChild(piece);
+  boardState[r][c] = {color, king:false, element:piece};
+}
+
+function setupPieces() {
+  for(let r=0;r<3;r++){for(let c=0;c<SIZE;c++){if((r+c)%2!==0)addPiece(r,c,'black');}}
+  for(let r=5;r<8;r++){for(let c=0;c<SIZE;c++){if((r+c)%2!==0)addPiece(r,c,'red');}}
+}
+
+function resetGame(){
+  createBoard();
+  setupPieces();
+  currentPlayer = 'black';
+  selectedPiece = null;
+  board.style.pointerEvents = 'auto';
+  updateTurnLabel();
+}
+
+// --- Initial setup ---
+resetGame();
+
+// --- Game logic ---
+function getMoves(piece,r,c){
+  const moves=[]; const jumps=[]; const directions=[];
+  if(piece.color==='red'||piece.king) directions.push([-1,-1],[-1,1]);
+  if(piece.color==='black'||piece.king) directions.push([1,-1],[1,1]);
+  
+  directions.forEach(([dr,dc])=>{
+    const nr=r+dr, nc=c+dc;
+    if(nr>=0 && nr<SIZE && nc>=0 && nc<SIZE && !boardState[nr][nc]) moves.push([nr,nc,false]);
+    const jr=nr+dr, jc=nc+dc;
+    if(nr>=0 && nr<SIZE && nc>=0 && nc<SIZE &&
+       boardState[nr][nc] && boardState[nr][nc].color!==piece.color &&
+       jr>=0 && jr<SIZE && jc>=0 && jc<SIZE && !boardState[jr][jc]){
+      jumps.push([jr,jc,true]);
+    }
+  });
+  return jumps.length>0 ? jumps : moves;
+}
+
+function highlightMoves(piece){
+  clearHighlights();
+  const r=parseInt(piece.element.dataset.row);
+  const c=parseInt(piece.element.dataset.col);
+  const moves=getMoves(piece,r,c);
+  moves.forEach(([mr,mc])=>{
+    board.children[mr*SIZE+mc].classList.add('highlight');
+  });
+}
+
+function clearHighlights(){board.querySelectorAll('.highlight').forEach(c=>c.classList.remove('highlight'));}
+
+function checkWinner(){
+  let redCount=0, blackCount=0;
+  for(let r=0;r<SIZE;r++){for(let c=0;c<SIZE;c++){if(boardState[r][c]){
+    if(boardState[r][c].color==='red') redCount++;
+    if(boardState[r][c].color==='black') blackCount++;
+  }}}
+  if(redCount===0){turnLabel.textContent="Black Wins!"; board.style.pointerEvents='none'; return 'black';}
+  else if(blackCount===0){turnLabel.textContent="Red Wins!"; board.style.pointerEvents='none'; return 'red';}
+  return null;
+}
+
+function movePiece(piece,toR,toC,isJump){
+  const oldR=parseInt(piece.element.dataset.row);
+  const oldC=parseInt(piece.element.dataset.col);
+
+  if(isJump){
+    const capR=(toR+oldR)/2, capC=(toC+oldC)/2;
+    boardState[capR][capC].element.remove();
+    boardState[capR][capC]=null;
+  }
+
+  boardState[oldR][oldC]=null;
+  boardState[toR][toC]=piece;
+  piece.element.dataset.row=toR;
+  piece.element.dataset.col=toC;
+  board.children[toR*SIZE+toC].appendChild(piece.element);
+
+  if(piece.color==='red' && toR===0) piece.king=true;
+  if(piece.color==='black' && toR===7) piece.king=true;
+  if(piece.king) piece.element.classList.add('king');
+
+  clearHighlights();
+
+  if(isJump){
+    const jumps=getMoves(piece,toR,toC).filter(m=>m[2]);
+    if(jumps.length>0){
+      selectedPiece=piece;
+      highlightMoves(piece);
+      return false;
+    }
+  }
+
+  if(!checkWinner()) return true;
+
+  return true;
+}
+
+function updateTurnLabel(){
+  let redCount=0, blackCount=0;
+  for(let r=0;r<SIZE;r++){for(let c=0;c<SIZE;c++){if(boardState[r][c]){
+    if(boardState[r][c].color==='red') redCount++;
+    if(boardState[r][c].color==='black') blackCount++;
+  }}}
+  if(redCount>0 && blackCount>0){ turnLabel.textContent=(currentPlayer==='black'?'Black':'Red')+"'s turn"; }
+}
+
+// --- Click handling ---
+board.addEventListener('click',e=>{
+  const cell=e.target.classList.contains('cell')?e.target:e.target.parentElement;
+  const r=parseInt(cell.dataset.row);
+  const c=parseInt(cell.dataset.col);
+  const piece=boardState[r][c];
+
+  if(piece && piece.color===currentPlayer){
+    selectedPiece = piece;
+    highlightMoves(piece);
+    return;
+  }
+
+  if(cell.classList.contains('highlight') && selectedPiece){
+    const r0=parseInt(selectedPiece.element.dataset.row);
+    const c0=parseInt(selectedPiece.element.dataset.col);
+    const isJump=Math.abs(r-r0)===2;
+    const endTurn=movePiece(selectedPiece,r,c,isJump);
+    if(endTurn){
+      currentPlayer=currentPlayer==='black'?'red':'black';
+      updateTurnLabel();
+      selectedPiece=null;
+    }
+  }
+});
+
+// --- Reset button handler ---
+resetBtn.addEventListener('click', resetGame);
+</script>
+
+</body>
+</html>

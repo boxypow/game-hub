@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Time Bomb Timer</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    text-align: center;
+    margin-top: 20px;
+  }
+
+  .input-row {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+
+  .input-box {
+    width: 60px;
+    padding: 5px;
+    font-size: 14px;
+    text-align: center;
+  }
+
+  label {
+    font-size: 12px;
+    display: block;
+  }
+
+  #startBtn {
+    font-size: 20px;
+    padding: 10px 20px;
+    margin-top: 10px;
+  }
+
+  #bomb {
+    font-size: 200px;
+    transition: transform 0.1s;
+    margin: 20px 0;
+  }
+
+  .shake {
+    animation: shake 0.15s infinite;
+  }
+
+  @keyframes shake {
+    0% { transform: translate(0px, 0px); }
+    25% { transform: translate(4px, -4px); }
+    50% { transform: translate(-4px, 4px); }
+    75% { transform: translate(4px, 4px); }
+    100% { transform: translate(-4px, -4px); }
+  }
+
+  #boomText {
+    font-size: 120px;
+    color: red;
+    font-weight: bold;
+    display: none;
+    margin: 20px 0;
+  }
+
+  #tryAgain {
+    display: none;
+    font-size: 20px;
+    padding: 10px 20px;
+    margin-top: 20px;
+  }
+</style>
+</head>
+<body>
+
+<h1 style="font-size:40px; font-weight:bold; margin-bottom:20px;">B‑B‑Boooom!</h1>
+
+<div id="bomb">🧨</div>
+
+<div class="input-row">
+  <div>
+    <label>Minutes</label>
+    <input type="number" id="minutes" class="input-box" min="0">
+  </div>
+  <div>
+    <label>Seconds</label>
+    <input type="number" id="seconds" class="input-box" min="0" max="59">
+  </div>
+</div>
+
+<button id="startBtn">Start Timer</button>
+
+<div id="boomText">BOOM!</div>
+<button id="tryAgain">Try Again</button>
+
+<audio id="explosionSound" src="https://bigsoundbank.com/UPLOAD/mp3/1808.mp3"></audio>
+
+<script>
+  const startBtn = document.getElementById("startBtn");
+  const bomb = document.getElementById("bomb");
+  const boomText = document.getElementById("boomText");
+  const tryAgain = document.getElementById("tryAgain");
+  const explosionSound = document.getElementById("explosionSound");
+
+  // Load last inputs from localStorage
+  const lastMin = localStorage.getItem("lastMin");
+  const lastSec = localStorage.getItem("lastSec");
+  if (lastMin !== null) document.getElementById("minutes").value = lastMin;
+  if (lastSec !== null) document.getElementById("seconds").value = lastSec;
+
+  startBtn.onclick = () => {
+    let min = parseInt(document.getElementById("minutes").value) || 0;
+    let sec = parseInt(document.getElementById("seconds").value) || 0;
+
+    // Validate inputs
+    if (min < 0) min = 0;
+    if (sec < 0) sec = 0;
+    if (sec > 59) sec = 59;
+
+    localStorage.setItem("lastMin", min);
+    localStorage.setItem("lastSec", sec);
+
+    let total = min * 60 + sec;
+    let modifier = (Math.random() * 0.15 + 0.05) * (Math.random() < 0.5 ? -1 : 1);
+    total = Math.max(1, Math.floor(total * (1 + modifier)));
+
+    // Hide inputs and start button
+    document.querySelector(".input-row").style.display = "none";
+    startBtn.style.display = "none";
+
+    // Start shaking immediately
+    bomb.classList.add("shake");
+
+    // Countdown timer (optional: visual display)
+    // const countdownDisplay = document.createElement("div");
+    // countdownDisplay.style.fontSize = "40px";
+    // document.body.insertBefore(countdownDisplay, bomb.nextSibling);
+    // let countdown = total;
+    // const countdownInterval = setInterval(() => {
+    //   countdownDisplay.textContent = `${Math.floor(countdown/60)}:${countdown%60}`;
+    //   countdown--;
+    //   if (countdown < 0) clearInterval(countdownInterval);
+    // }, 1000);
+
+    setTimeout(() => {
+      // Stop shaking and explode
+      bomb.style.display = "none";
+      boomText.style.display = "block";
+
+      explosionSound.currentTime = 0;
+      explosionSound.volume = 1;
+      explosionSound.play().catch(e => console.log("Sound play error:", e));
+
+      tryAgain.style.display = "inline-block";
+    }, total * 1000);
+  };
+
+  tryAgain.onclick = () => {
+    bomb.style.display = "block";
+    boomText.style.display = "none";
+    bomb.classList.remove("shake");
+    document.querySelector(".input-row").style.display = "flex";
+    startBtn.style.display = "inline-block";
+    tryAgain.style.display = "none";
+  };
+</script>
+
+</body>
+</html>

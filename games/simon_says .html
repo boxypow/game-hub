@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Simon Says</title>
+<style>
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: radial-gradient(circle at top, #111 0%, #000 70%);
+    font-family: Arial, sans-serif;
+    text-align: center;
+    color: #fff;
+  }
+
+  h1 {
+    margin: 30px 0 25px;
+    font-size: 48px;
+    letter-spacing: 3px;
+    color: #fff;
+    text-shadow:
+      0 0 6px #fff,
+      0 0 14px #fff,
+      0 0 28px #aaa;
+  }
+
+  #game {
+    width: 340px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: repeat(2, 160px);
+    gap: 20px;
+  }
+
+  .btn {
+    width: 160px;
+    height: 160px;
+    border-radius: 20px;
+    cursor: pointer;
+    opacity: 0.6;
+    transition: all 0.15s ease;
+  }
+
+  .green {
+    background: #00ff66;
+    box-shadow: 0 0 20px #00ff66;
+  }
+
+  .red {
+    background: #ff004c;
+    box-shadow: 0 0 20px #ff004c;
+  }
+
+  .yellow {
+    background: #ffee00;
+    box-shadow: 0 0 20px #ffee00;
+  }
+
+  .blue {
+    background: #00aaff;
+    box-shadow: 0 0 20px #00aaff;
+  }
+
+  .active {
+    opacity: 1;
+    box-shadow:
+      0 0 10px #fff,
+      0 0 30px currentColor,
+      0 0 60px currentColor;
+    transform: scale(1.05);
+  }
+
+  #status {
+    margin-top: 20px;
+    font-size: 20px;
+    letter-spacing: 1px;
+    color: #ccc;
+  }
+
+  button {
+    margin-top: 25px;
+    padding: 12px 28px;
+    font-size: 18px;
+    background: transparent;
+    color: #0ff;
+    border: 2px solid #0ff;
+    border-radius: 30px;
+    cursor: pointer;
+    text-shadow: 0 0 8px #0ff;
+    box-shadow: 0 0 15px #0ff;
+    transition: 0.2s;
+  }
+
+  button:hover {
+    background: #0ff;
+    color: #000;
+  }
+</style>
+</head>
+<body>
+
+<h1>Simon Says</h1>
+
+<div id="game">
+  <div class="btn green" data-color="green"></div>
+  <div class="btn red" data-color="red"></div>
+  <div class="btn yellow" data-color="yellow"></div>
+  <div class="btn blue" data-color="blue"></div>
+</div>
+
+<div id="status">Press Start</div>
+<button onclick="startGame()">Start</button>
+
+<script>
+  const buttons = document.querySelectorAll('.btn');
+  const statusText = document.getElementById('status');
+
+  let sequence = [];
+  let playerSequence = [];
+  let playing = false;
+
+  function startGame() {
+    sequence = [];
+    playerSequence = [];
+    nextRound();
+  }
+
+  function nextRound() {
+    playerSequence = [];
+    const colors = ['green', 'red', 'yellow', 'blue'];
+    sequence.push(colors[Math.floor(Math.random() * 4)]);
+    statusText.textContent = 'Watch the lights...';
+    playSequence();
+  }
+
+  function playSequence() {
+    playing = false;
+    let i = 0;
+
+    const interval = setInterval(() => {
+      flash(sequence[i]);
+      i++;
+      if (i >= sequence.length) {
+        clearInterval(interval);
+        playing = true;
+        statusText.textContent = 'Your turn';
+      }
+    }, 700);
+  }
+
+  function flash(color) {
+    const btn = document.querySelector(`.${color}`);
+    btn.classList.add('active');
+    setTimeout(() => btn.classList.remove('active'), 350);
+  }
+
+  buttons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (!playing) return;
+      const color = btn.dataset.color;
+      playerSequence.push(color);
+      flash(color);
+      checkInput();
+    });
+  });
+
+  function checkInput() {
+    const i = playerSequence.length - 1;
+    if (playerSequence[i] !== sequence[i]) {
+      statusText.textContent = 'Wrong move! Game over';
+      playing = false;
+      return;
+    }
+
+    if (playerSequence.length === sequence.length) {
+      statusText.textContent = 'Nice! Next round...';
+      setTimeout(nextRound, 1000);
+    }
+  }
+</script>
+
+</body>
+</html>

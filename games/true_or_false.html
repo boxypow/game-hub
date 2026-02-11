@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>True or False</title>
+<style>
+  body {
+    font-family: 'Arial', sans-serif;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    background: #000; /* black background */
+    margin: 0;
+    color: #fff;
+  }
+
+  .button-container {
+    display: flex;
+    gap: 60px;
+  }
+
+  button.answer-btn {
+    font-size: 50px;
+    padding: 25px 50px;
+    cursor: pointer;
+    border: 4px solid #0ff;
+    border-radius: 15px;
+    background: linear-gradient(145deg, #111, #222);
+    color: #0ff;
+    box-shadow: 0 0 15px #0ff, 0 0 25px #0ff inset;
+    transition: all 0.2s ease-in-out;
+  }
+
+  button.answer-btn:hover {
+    transform: scale(1.05);
+    box-shadow: 0 0 30px #0ff, 0 0 40px #0ff inset;
+  }
+
+  .result-text {
+    font-size: 120px;
+    margin-top: 40px;
+    text-align: center;
+    display: flex;
+    align-items: center;
+    gap: 60px;
+    color: #0ff;
+    text-shadow: 0 0 15px #0ff, 0 0 25px #0ff inset;
+  }
+
+  button.symbol-btn {
+    font-size: 48px;
+    font-weight: bold;
+    padding: 20px 30px;
+    cursor: pointer;
+    border: 3px solid #0ff;
+    border-radius: 15px;
+    background: linear-gradient(145deg, #111, #222);
+    color: #0ff;
+    box-shadow: 0 0 15px #0ff inset, 0 0 20px #0ff;
+    transition: all 0.2s ease-in-out;
+  }
+
+  button.symbol-btn:hover {
+    transform: scale(1.1);
+    box-shadow: 0 0 30px #0ff inset, 0 0 35px #0ff;
+  }
+
+  button.symbol-btn.correct {
+    background: #0f0;
+    color: #000;
+    border-color: #0f0;
+    box-shadow: 0 0 25px #0f0 inset, 0 0 40px #0f0;
+  }
+
+  button.symbol-btn.wrong {
+    background: #f00;
+    color: #000;
+    border-color: #f00;
+    box-shadow: 0 0 25px #f00 inset, 0 0 40px #f00;
+  }
+
+  .score-text {
+    position: absolute;
+    bottom: 20px;
+    font-size: 32px;
+    color: #0ff;
+    text-shadow: 0 0 10px #0ff;
+  }
+</style>
+</head>
+<body>
+
+<div class="button-container" id="buttonContainer">
+  <button class="answer-btn" id="trueBtn">True</button>
+  <button class="answer-btn" id="falseBtn">False</button>
+</div>
+
+<div class="result-text" id="resultText"></div>
+<div class="score-text" id="scoreText">Score: 0</div>
+
+<script>
+  let score = 0;
+  const buttonContainer = document.getElementById('buttonContainer');
+  const trueBtn = document.getElementById('trueBtn');
+  const falseBtn = document.getElementById('falseBtn');
+  const resultText = document.getElementById('resultText');
+  const scoreText = document.getElementById('scoreText');
+
+  function showXO(answerText, correct) {
+    buttonContainer.style.display = 'none';
+
+    resultText.innerHTML = `
+      <button class="symbol-btn" id="xBtn">X</button>
+      <span style="font-size: 120px;">${answerText}</span>
+      <button class="symbol-btn" id="oBtn">O</button>
+    `;
+
+    const xBtn = document.getElementById('xBtn');
+    const oBtn = document.getElementById('oBtn');
+
+    xBtn.addEventListener('click', () => {
+      xBtn.classList.add('wrong');
+      xBtn.disabled = true;
+      oBtn.disabled = true;
+      setTimeout(resetRound, 1000);
+    });
+
+    oBtn.addEventListener('click', () => {
+      oBtn.classList.add('correct');
+      score += 1;
+      scoreText.textContent = 'Score: ' + score;
+      xBtn.disabled = true;
+      oBtn.disabled = true;
+      setTimeout(resetRound, 1000);
+    });
+  }
+
+  function resetRound() {
+    resultText.innerHTML = '';
+    buttonContainer.style.display = 'flex';
+  }
+
+  trueBtn.addEventListener('click', () => {
+    showXO('True', false);
+  });
+
+  falseBtn.addEventListener('click', () => {
+    showXO('False', true);
+  });
+</script>
+
+</body>
+</html>

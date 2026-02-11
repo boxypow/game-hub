@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Word Search</title>
+<style>
+body {
+  font-family: Arial, sans-serif;
+  margin: 0;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+h1 { text-align: center; font-weight: bold; margin-bottom: 16px; }
+
+/* Container for input and info side by side */
+.top-container {
+  display: flex;
+  justify-content: center;
+  align-items: stretch;
+  gap: 20px;
+  width: 100%;
+  max-width: 800px;
+  margin-bottom: 16px;
+}
+
+/* Input box */
+.input-box {
+  display:flex; 
+  flex-direction:column; 
+  align-items:center; 
+  width: 100%; 
+  max-width: 500px; 
+  padding:12px; 
+  border:2px solid #000; 
+  border-radius:8px; 
+  background:#f9f9f9;
+}
+
+/* Textarea */
+textarea { width:100%; font-size:16px; padding:6px; margin-bottom:12px; height:100px; }
+
+/* Buttons and options */
+.options { display:flex; justify-content:center; gap:8px; margin-bottom:12px; flex-wrap:wrap; align-items:center; }
+button { padding:8px 12px; font-size:16px; cursor:pointer; }
+button.active { background-color:#4CAF50; color:white; }
+button.flash { background-color:yellow; color:black; transition:background 0.3s; }
+
+/* Info box */
+.legend-box {
+  border:2px solid #000;
+  padding:12px;
+  border-radius:8px;
+  font-weight:bold;
+  color:black;
+  min-width:180px;
+  display:flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  font-family: "Segoe UI Symbol", Arial, sans-serif; /* Fix arrow thickness */
+}
+.legend-box h3 { text-align:center; margin:0; }
+.legend-box div { line-height:1.5; }
+
+/* Puzzle and solution grids */
+.grid, .solution { display:grid; justify-content:center; margin:12px auto; }
+.cell { border:none; width:30px; height:30px; display:flex; align-items:center; justify-content:center; font-weight:bold; user-select:none; position:relative; }
+.solution-word { position:absolute; border:2px solid red; border-radius:50%; pointer-events:none; background:transparent; }
+
+/* Print button */
+.action-buttons { display:flex; gap:12px; justify-content:center; margin:12px 0; }
+
+/* Print rules */
+@media print {
+  .top-container, .action-buttons { display:none; } /* hide inputs/buttons */
+  body { margin:0; padding:0; }
+
+  /* Page 1: puzzle only */
+  #puzzleGrid { display:grid !important; }
+  #solutionGrid { display:none !important; }
+
+  /* Page 2: solution only */
+  #solutionGrid {
+    display:grid !important;
+    page-break-before: always;
+  }
+}
+</style>
+</head>
+<body>
+
+<h1>Word Search</h1>
+
+<!-- Input and Info side by side -->
+<div class="top-container">
+  <!-- Input Box -->
+  <div class="input-box">
+    <textarea id="wordInput" placeholder="Enter words or phrases, one per line"></textarea>
+
+    <div class="options">
+      <strong>Choose Size:</strong>
+      <button onclick="setLevel('small', this)">Small</button>
+      <button onclick="setLevel('medium', this)">Medium</button>
+      <button onclick="setLevel('large', this)">Large</button>
+      <button onclick="setLevel('xlarge', this)">Extra Large</button>
+    </div>
+
+    <div class="options">
+      <strong>Choose Difficulty:</strong>
+      <button onclick="setDifficulty('easy', this)">Easy</button>
+      <button onclick="setDifficulty('hard', this)">Hard</button>
+    </div>
+
+    <div class="options">
+      <strong>Choose Lettering:</strong>
+      <button onclick="setCase('upper', this)">ALL UPPERCASE</button>
+      <button onclick="setCase('lower', this)">all lowercase</button>
+    </div>
+
+    <div class="options">
+      <button onclick="generatePuzzle(this)">Generate</button>
+      <button onclick="clearPuzzle(this)">Clear</button>
+    </div>
+  </div>
+
+  <!-- Info Box -->
+  <div class="legend-box">
+    <h3>Info</h3>
+    <div style="margin-top:8px; margin-bottom:12px;">
+      <div>Small = 12 x 12</div>
+      <div>Medium = 15 x 15</div>
+      <div>Large = 18 x 18</div>
+      <div>Extra Large = 21 x 21</div>
+    </div>
+    <div>
+      <div><strong>Easy: → ↓ ↘ ↗</strong></div>
+      <div><strong>Hard: → ← ↓ ↑ ↘ ↙ ↗ ↖</strong></div>
+    </div>
+  </div>
+</div>
+
+<!-- Puzzle Grid -->
+<div id="puzzleGrid" class="grid"></div>
+
+<!-- Print Button -->
+<div class="action-buttons">
+  <button onclick="window.print()">Print</button>
+</div>
+
+<!-- Answer Grid -->
+<div id="solutionGrid" class="solution"></div>
+
+<script>
+let puzzleLevel=null, puzzleDifficulty=null, letterCase=null, grid=[], wordsPlaced=[];
+
+function toggleActive(group, btn){
+  group.querySelectorAll('button').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+}
+function setLevel(level, btn){ puzzleLevel=level; toggleActive(btn.parentElement, btn); }
+function setDifficulty(diff, btn){ puzzleDifficulty=diff; toggleActive(btn.parentElement, btn); }
+function setCase(c, btn){ letterCase=c; toggleActive(btn.parentElement, btn); }
+function flashButton(btn){ btn.classList.add('flash'); setTimeout(()=>btn.classList.remove('flash'),300); }
+
+function getGridSize() {
+  switch(puzzleLevel) {
+    case 'small': return 12;
+    case 'medium': return 15;
+    case 'large': return 18;
+    case 'xlarge': return 21;
+    default: return 12;
+  }
+}
+
+function clearPuzzle(btn=null){
+  if(btn) flashButton(btn);
+  document.getElementById('puzzleGrid').innerHTML='';
+  document.getElementById('solutionGrid').innerHTML='';
+  grid=[]; wordsPlaced=[];
+}
+
+function generatePuzzle(btn=null){
+  if(btn) flashButton(btn);
+  if(!puzzleLevel || !puzzleDifficulty || !letterCase){ alert('Please select Size, Difficulty, and Lettering before generating.'); return; }
+  const wordInput=document.getElementById('wordInput').value.trim();
+  if(!wordInput){ alert('Enter words!'); return; }
+
+  let words = wordInput.split('\n').map(w=>w.trim()).filter(w=>w).map(w=>({original:w, clean:w.replace(/\s+/g,'')}));
+  words = words.map(w=>({ original:w.original, clean: letterCase==='upper'? w.clean.toUpperCase(): w.clean.toLowerCase() }));
+  const size=getGridSize();
+  grid=Array(size).fill(0).map(()=>Array(size).fill(''));
+  wordsPlaced=[];
+  const dirsEasy=[[0,1],[1,0],[1,1],[-1,1]];
+  const dirsHard=[[0,1],[0,-1],[1,0],[-1,0],[1,1],[1,-1],[-1,1],[-1,-1]];
+  const directions=puzzleDifficulty==='easy'?dirsEasy:dirsHard;
+
+  for(const wordObj of words){
+    const word=wordObj.clean; let placed=false, attempts=0;
+    while(!placed && attempts<500){
+      attempts++;
+      const dir=directions[Math.floor(Math.random()*directions.length)];
+      const row=Math.floor(Math.random()*size), col=Math.floor(Math.random()*size);
+      if(canPlace(word,row,col,dir,size)){ placeWord(word,row,col,dir); placed=true; wordsPlaced.push({word:wordObj.original,row,col,dir}); }
+    }
+  }
+
+  const letters="ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  for(let r=0;r<size;r++) for(let c=0;c<size;c++){ if(grid[r][c]==='') grid[r][c]=letters[Math.floor(Math.random()*letters.length)]; if(letterCase==='lower') grid[r][c]=grid[r][c].toLowerCase(); }
+
+  renderGrid(grid,'puzzleGrid');
+  renderSolution();
+}
+
+function canPlace(word,row,col,dir,size){ const [dr,dc]=dir; for(let i=0;i<word.length;i++){ const r=row+dr*i; const c=col+dc*i; if(r<0||c<0||r>=size||c>=size) return false; if(grid[r][c]!='' && grid[r][c]!==word[i]) return false; } return true; }
+function placeWord(word,row,col,dir){ const [dr,dc]=dir; for(let i=0;i<word.length;i++){ grid[row+dr*i][col+dc*i]=word[i]; } }
+
+function renderGrid(g,containerId){ const container=document.getElementById(containerId); container.innerHTML=''; const size=g.length; container.style.gridTemplateColumns=`repeat(${size},30px)`; for(let r=0;r<size;r++) for(let c=0;c<size;c++){ const div=document.createElement('div'); div.className='cell'; div.textContent=g[r][c]; container.appendChild(div); } }
+
+function renderSolution(){ 
+  const container=document.getElementById('solutionGrid'); 
+  container.innerHTML=''; 
+  container.style.display='grid'; 
+  container.style.position='relative'; 
+  const size=grid.length; 
+  container.style.gridTemplateColumns=`repeat(${size},30px)`; 
+  for(let r=0;r<size;r++) for(let c=0;c<size;c++){ 
+    const div=document.createElement('div'); 
+    div.className='cell'; 
+    div.textContent=grid[r][c]; 
+    container.appendChild(div); 
+  } 
+  const cellSize=30; 
+  wordsPlaced.forEach(({word,row,col,dir})=>{ 
+    const [dr,dc]=dir; 
+    for(let i=0;i<word.replace(/\s+/g,'').length;i++){ 
+      const r=row+dr*i; 
+      const c=col+dc*i; 
+      const rect=document.createElement('div'); 
+      rect.className='solution-word'; 
+      rect.style.width=cellSize+'px'; 
+      rect.style.height=cellSize+'px'; 
+      rect.style.top=(r*cellSize)+'px'; 
+      rect.style.left=(c*cellSize)+'px'; 
+      container.appendChild(rect); 
+    } 
+  }); 
+}
+</script>
+
+</body>
+</html>

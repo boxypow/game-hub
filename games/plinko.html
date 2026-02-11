@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Plinko</title>
+<style>
+body, html {
+  margin:0; padding:0; height:100%; font-family:sans-serif;
+  display:flex; justify-content:center; align-items:center;
+  background: linear-gradient(180deg,#1a0033,#000033);
+}
+.container {
+  display:flex; flex-direction:column; align-items:center;
+}
+h1 { color:#fff; margin-bottom:10px; text-shadow:2px 2px #ff0; }
+
+.player-buttons {
+  display:flex; justify-content:center; gap:10px; margin-bottom:5px;
+}
+.player-buttons button {
+  padding:6px 12px; font-weight:bold; border:none; border-radius:5px;
+  cursor:pointer; background:#00e6ff; color:#000; box-shadow:0 0 10px #0ff;
+  transition:0.3s; display:flex; flex-direction:column; align-items:center;
+}
+.player-buttons button.active { background:#ff0; color:#000; box-shadow:0 0 15px #ff0; }
+
+.player-info { margin-top:5px; color:#0ff; font-size:12px; text-align:center; }
+
+canvas { background:#111; border-radius:10px; display:block; box-shadow:0 0 20px #0ff; margin-bottom:10px;}
+#addPlinko, #reset { margin-top:10px; padding:8px 12px; background:#00e6ff;
+  color:#000; border:none; border-radius:5px; cursor:pointer; font-weight:bold;
+  font-size:14px; box-shadow:0 0 10px #0ff;
+}
+.slots {
+  display:flex; justify-content:space-between; margin-top:10px; width:700px;
+}
+.slot {
+  text-align:center; font-weight:bold; padding:5px 0; border-radius:5px; margin:0 2px;
+  position:relative; font-size:12px; color:#000;
+  background: linear-gradient(180deg, #ffd700, #ff8c00);
+  box-shadow: 0 0 5px #fff inset;
+}
+.slot.active {
+  box-shadow: 0 0 15px #0ff, 0 0 25px #0ff inset;
+  transform: scale(1.1);
+}
+.bucket-line {
+  position:absolute; bottom:0; left:0; right:0; height:5px; background:#000;
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Plinko</h1>
+  
+  <div class="player-buttons">
+    <button id="player1" class="active">
+      Player 1<br>
+      <span id="points1">Points: 0</span><br>
+      <span id="plinko1">Plinko: 0</span>
+      <div class="player-info" id="last1"></div>
+    </button>
+    <button id="player2">
+      Player 2<br>
+      <span id="points2">Points: 0</span><br>
+      <span id="plinko2">Plinko: 0</span>
+      <div class="player-info" id="last2"></div>
+    </button>
+    <button id="player3">
+      Player 3<br>
+      <span id="points3">Points: 0</span><br>
+      <span id="plinko3">Plinko: 0</span>
+      <div class="player-info" id="last3"></div>
+    </button>
+    <button id="player4">
+      Player 4<br>
+      <span id="points4">Points: 0</span><br>
+      <span id="plinko4">Plinko: 0</span>
+      <div class="player-info" id="last4"></div>
+    </button>
+  </div>
+
+  <button id="addPlinko">Add Plinko</button>
+  <canvas id="plinko" width="700" height="700"></canvas>
+  <div class="slots" id="slotRow"></div>
+  <button id="reset">Reset</button>
+</div>
+
+<script>
+const canvas = document.getElementById('plinko');
+const ctx = canvas.getContext('2d');
+
+let activePlayer = 0;
+let scores = [0,0,0,0];
+let plinkos = [0,0,0,0];
+let chips = [], pegs = [], slots = [];
+const slotValues = [100,500,1000,0,10000,0,100,500,100];
+const slotRow = document.getElementById('slotRow');
+
+const playerBtns = [document.getElementById('player1'),document.getElementById('player2'),document.getElementById('player3'),document.getElementById('player4')];
+const pointsSpans = [document.getElementById('points1'),document.getElementById('points2'),document.getElementById('points3'),document.getElementById('points4')];
+const plinkoSpans = [document.getElementById('plinko1'),document.getElementById('plinko2'),document.getElementById('plinko3'),document.getElementById('plinko4')];
+const lastSpans = [document.getElementById('last1'),document.getElementById('last2'),document.getElementById('last3'),document.getElementById('last4')];
+
+// Player selection
+playerBtns.forEach((btn,i)=>{
+  btn.addEventListener('click', ()=>{
+    activePlayer = i;
+    playerBtns.forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+  });
+});
+
+// Add Plinko
+document.getElementById('addPlinko').addEventListener('click', ()=>{
+  plinkos[activePlayer] += 1;
+  updateUI();
+});
+
+// Reset
+document.getElementById('reset').addEventListener('click', ()=>{
+  scores = [0,0,0,0];
+  plinkos = [0,0,0,0];
+  chips = [];
+  document.querySelectorAll('.slot').forEach(s=>s.classList.remove('active'));
+  updateUI();
+  lastSpans.forEach(s=>s.textContent='');
+});
+
+// Update points and Plinko UI
+function updateUI(){
+  for(let i=0;i<4;i++){
+    pointsSpans[i].textContent = `Points: ${scores[i]}`;
+    plinkoSpans[i].textContent = `Plinko: ${plinkos[i]}`;
+  }
+}
+
+// Build slots
+function buildSlots(){
+  slotRow.innerHTML='';
+  slots=[];
+  const totalWidth = canvas.width;
+  const normalWidth = totalWidth / (slotValues.length + 0.5);
+  for(let i=0;i<slotValues.length;i++){
+    let width = normalWidth;
+    if(slotValues[i]===10000) width = normalWidth/2;
+    const div = document.createElement('div');
+    div.className='slot';
+    div.style.width=width+'px';
+    div.textContent='$'+slotValues[i];
+    const line = document.createElement('div');
+    line.className='bucket-line';
+    div.appendChild(line);
+    slotRow.appendChild(div);
+    slots.push({x:null,width:width,value:slotValues[i]});
+  }
+  let xPos=0;
+  slots.forEach(s=>{ s.x = xPos; xPos += s.width; });
+}
+buildSlots();
+
+// Build pegs
+function buildPegs(){
+  pegs=[];
+  const rows=12, cols=13;
+  const topPad=80, leftPad=50;
+  const gapX=(canvas.width-2*leftPad)/(cols-1);
+  const gapY=50;
+  for(let r=0;r<rows;r++){
+    const offset=(r%2)*gapX/2;
+    for(let c=0;c<cols;c++){
+      const x=leftPad+c*gapX+offset;
+      const y=topPad+r*gapY;
+      pegs.push({x,y,radius:5});
+    }
+  }
+}
+buildPegs();
+
+const gravity = 0.5, floor = canvas.height-50;
+
+// Drop chip
+canvas.addEventListener('click', e=>{
+  if(plinkos[activePlayer]<=0) return;
+  plinkos[activePlayer]--;
+  updateUI();
+
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const vx = (Math.random() * 3 - 1.5);
+  const vy = Math.random() * 0.5;
+  chips.push({x, y:20, radius:12, vx:vx, vy:vy, landed:false, player:activePlayer});
+});
+
+// Physics and render
+function step(){
+  for(let i=chips.length-1;i>=0;i--){
+    const chip=chips[i];
+    if(chip.landed) continue;
+    chip.vx += (Math.random()*1 - 0.5);
+    chip.vy += gravity*(0.8 + Math.random()*0.4);
+    chip.x += chip.vx; chip.y += chip.vy;
+
+    for(const peg of pegs){
+      const dx=chip.x-peg.x, dy=chip.y-peg.y;
+      const dist=Math.hypot(dx,dy);
+      if(dist<chip.radius+peg.radius){
+        const nx=dx/dist||0, ny=dy/dist||0, overlap=(chip.radius+peg.radius)-dist;
+        chip.x+=nx*overlap; chip.y+=ny*overlap;
+        chip.vx+=nx*0.6+(Math.random()*0.5-0.25);
+        chip.vy+=ny*0.5+(Math.random()*0.1-0.05);
+      }
+    }
+
+    if(chip.x<chip.radius){chip.x=chip.radius; chip.vx=Math.abs(chip.vx);}
+    if(chip.x>canvas.width-chip.radius){chip.x=canvas.width-chip.radius; chip.vx=-Math.abs(chip.vx);}
+
+    if(chip.y+chip.radius>=floor){
+      let idx=slots.findIndex(s=>chip.x>=s.x && chip.x<s.x+s.width);
+      if(idx===-1) idx=slots.length-1;
+      chip.landed=true;
+      scores[chip.player]+=slots[idx].value;
+      updateUI();
+      lastSpans[chip.player].textContent = `Last: $${slots[idx].value}`;
+      document.querySelectorAll('.slot').forEach(s=>s.classList.remove('active'));
+      document.querySelectorAll('.slot')[idx].classList.add('active');
+      chips.splice(i,1);
+    }
+  }
+  render();
+  requestAnimationFrame(step);
+}
+requestAnimationFrame(step);
+
+// Render
+function render(){
+  ctx.fillStyle="rgba(17,17,17,0.3)";
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+
+  pegs.forEach(peg=>{
+    ctx.beginPath(); ctx.fillStyle='#0ff';
+    ctx.arc(peg.x,peg.y,peg.radius,0,Math.PI*2); ctx.fill();
+  });
+
+  chips.forEach(chip=>{
+    ctx.beginPath(); ctx.fillStyle='yellow';
+    ctx.shadowColor='orange'; ctx.shadowBlur=10;
+    ctx.arc(chip.x,chip.y,chip.radius,0,Math.PI*2); ctx.fill();
+    ctx.shadowBlur=0;
+  });
+}
+</script>
+</body>
+</html>

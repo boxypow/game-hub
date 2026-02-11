@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Wheel of Fortune</title>
+<style>
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-family: Arial, sans-serif;
+    background: linear-gradient(135deg,#1a1a2e,#162447,#1f4068);
+    color: #fff;
+    margin: 0;
+    padding: 20px;
+  }
+
+  h1 { margin-bottom: 20px; text-align:center; }
+
+  .players {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .player {
+    padding: 10px 20px;
+    background: #222;
+    border: 2px solid transparent;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: bold;
+    user-select: none;
+    transition: 0.3s;
+  }
+
+  .player.active { border-color: #ffd700; background:#333; }
+
+  #result {
+    margin-bottom: 20px;
+    font-weight: bold;
+    min-height: 22px;
+    text-align: center;
+    font-size: 18px;
+  }
+
+  .wheel-container {
+    position: relative;
+    margin-top: 10px;
+    margin-bottom: 40px; /* space for button */
+    cursor: pointer;
+    width: 90vw;
+    max-width: 500px;
+  }
+
+  canvas {
+    width: 100%;
+    height: auto;
+    border-radius: 50%;
+    background: #111;
+    box-shadow: 0 0 20px rgba(0,0,0,0.5);
+    display: block;
+  }
+
+  #arrow {
+    width: 0;
+    height: 0;
+    border-left: 15px solid transparent;
+    border-right: 15px solid transparent;
+    border-bottom: 25px solid red;
+    position: absolute;
+    bottom: -30px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 10;
+    pointer-events: none;
+  }
+
+  #controls { display:flex; gap:10px; margin-bottom:20px; flex-wrap: wrap; justify-content:center;}
+  button {
+    padding: 10px 18px;
+    font-size: 16px;
+    background: #ffd700;
+    color:#000;
+    border: none;
+    border-radius: 8px;
+    cursor:pointer;
+    font-weight: bold;
+    transition: 0.3s;
+  }
+
+  button:hover { background:#ffec3d; }
+
+  @media(max-width:600px){
+    .player { padding:8px 15px; font-size:14px; }
+    button { font-size:14px; padding:8px 15px; }
+  }
+</style>
+</head>
+<body>
+  <h1>Wheel of Fortune</h1>
+
+  <div class="players">
+    <div class="player active" id="player1" data-player="1">Player 1: <span id="score1">0</span></div>
+    <div class="player" id="player2" data-player="2">Player 2: <span id="score2">0</span></div>
+    <div class="player" id="player3" data-player="3">Player 3: <span id="score3">0</span></div>
+  </div>
+
+  <div id="result"></div>
+
+  <div class="wheel-container" id="wheelContainer">
+    <canvas id="wheel" width="500" height="500"></canvas>
+    <div id="arrow"></div>
+  </div>
+
+  <div id="controls">
+    <button id="resetBtn">RESET</button>
+  </div>
+
+<script>
+const canvas = document.getElementById('wheel');
+const ctx = canvas.getContext('2d');
+let canvasSize = canvas.width;
+
+const cx = canvas.width/2;
+const cy = canvas.height/2;
+const radius = Math.min(cx, cy);
+
+let currentPlayer = 1;
+let scores = [0,0,0];
+let startAngle = 0;
+let spinVelocity = 0;
+let spinning = false;
+
+const sections = [
+  '$100','$200','$300','$400','$500','$600',
+  '$700','$800','$900','$1000','LOSE A TURN','BANKRUPT'
+];
+
+const N = sections.length;
+const anglePer = 2*Math.PI/N;
+const colors = [];
+for(let i=0;i<N;i++){
+  colors.push(`hsl(${(i*360/N)}, 75%, 50%)`);
+}
+
+function drawWheel(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  for(let i=0;i<N;i++){
+    const start = startAngle + i*anglePer;
+    const end = start + anglePer;
+
+    ctx.beginPath();
+    ctx.moveTo(cx,cy);
+    ctx.arc(cx,cy,radius,start,end);
+    ctx.closePath();
+    ctx.fillStyle = colors[i];
+    ctx.fill();
+    ctx.strokeStyle = '#000';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    const mid = start + anglePer/2;
+    ctx.save();
+    ctx.translate(cx,cy);
+    ctx.rotate(mid);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 18px Arial';
+    ctx.fillText(sections[i], radius - 12, 8);
+    ctx.restore();
+  }
+}
+
+function spinWheel(){
+  if(spinning) return;
+  spinning = true;
+  const deg = Math.random()*720+720;
+  spinVelocity = (deg*Math.PI/180)/30;
+  const tick = ()=>{
+    if(Math.abs(spinVelocity)>0.0005){
+      startAngle += spinVelocity;
+      spinVelocity *= 0.97;
+      drawWheel();
+      requestAnimationFrame(tick);
+    } else {
+      spinning = false;
+      const res = getResult();
+      updateScore(res);
+      showResult(res);
+    }
+  };
+  requestAnimationFrame(tick);
+}
+
+function getResult(){
+  const arrowAngle = Math.PI/2;
+  let rawIndex = (arrowAngle - startAngle)/anglePer - 0.5;
+  let idx = Math.round(rawIndex);
+  idx = ((idx%N)+N)%N;
+  return sections[idx];
+}
+
+function updateScore(result){
+  if(result === 'BANKRUPT'){ scores[currentPlayer-1]=0; }
+  else if(result==='LOSE A TURN'){}
+  else{
+    const val = parseInt(result.replace(/\$/g,''),10);
+    if(!isNaN(val)) scores[currentPlayer-1]+=val;
+  }
+  document.getElementById('score1').textContent = scores[0];
+  document.getElementById('score2').textContent = scores[1];
+  document.getElementById('score3').textContent = scores[2];
+}
+
+function showResult(result){
+  document.getElementById('result').textContent = `Player ${currentPlayer} spun: ${result}`;
+  snapToResult(result);
+}
+
+function snapToResult(result){
+  const idx = sections.indexOf(result);
+  if(idx<0) return;
+  const targetCenter = startAngle + (idx+0.5)*anglePer;
+  const arrowAngle = Math.PI/2;
+  let diff = (arrowAngle - targetCenter)%(2*Math.PI);
+  if(diff<-Math.PI) diff+=2*Math.PI;
+  if(diff>Math.PI) diff-=2*Math.PI;
+  startAngle+=diff;
+  drawWheel();
+}
+
+document.querySelectorAll('.player').forEach(el=>{
+  el.addEventListener('click',()=>{
+    currentPlayer=parseInt(el.dataset.player,10);
+    document.querySelectorAll('.player').forEach(p=>p.classList.remove('active'));
+    el.classList.add('active');
+  });
+});
+
+// Spin when wheel clicked
+document.getElementById('wheelContainer').addEventListener('click', ()=>{
+  document.getElementById('result').textContent='';
+  spinWheel();
+});
+
+// Reset
+document.getElementById('resetBtn').addEventListener('click',()=>{
+  scores=[0,0,0];
+  document.getElementById('score1').textContent='0';
+  document.getElementById('score2').textContent='0';
+  document.getElementById('score3').textContent='0';
+  startAngle=0;
+  spinVelocity=0;
+  spinning=false;
+  document.getElementById('result').textContent='';
+  drawWheel();
+});
+
+drawWheel();
+</script>
+</body>
+</html>

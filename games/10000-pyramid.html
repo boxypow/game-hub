@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The $10,000 Pyramid</title>
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: linear-gradient(180deg, #1a1a2e, #0f1724);
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px;
+}
+
+h1 {
+    color: #ffd166;
+    margin-bottom: 10px;
+    text-shadow: 2px 2px 5px #000;
+    text-align: center;
+}
+
+#score {
+    margin-bottom: 20px;
+    font-size: 24px;
+    text-shadow: 1px 1px 3px #000;
+}
+
+.pyramid-row {
+    display: flex;
+    justify-content: center;
+    margin: 5px 0;
+    flex-wrap: wrap;
+}
+
+.box {
+    background: #ff9f1c;
+    color: #0f1724;
+    font-weight: bold;
+    padding: 30px;
+    margin: 5px;
+    border-radius: 8px;
+    min-width: 100px;
+    text-align: center;
+    font-size: 20px;
+    cursor: pointer;
+    transition: 0.3s;
+    box-shadow: 2px 4px 10px rgba(0,0,0,0.5);
+    user-select: none;
+}
+
+.box.correct {
+    background: #06d6a0;
+    color: #fff;
+    transform: scale(1.05);
+}
+
+.box.wrong {
+    background: #ef476f;
+    color: #fff;
+    transform: scale(1.05);
+}
+
+.box.selected {
+    border: 3px solid #fff;
+}
+
+.buttons {
+    margin-top: 20px;
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+.btn {
+    padding: 12px 20px;
+    font-size: 16px;
+    border: none;
+    color: white;
+    border-radius: 5px;
+    cursor: pointer;
+    box-shadow: 2px 3px 5px rgba(0,0,0,0.3);
+    transition: 0.2s;
+}
+
+.btn:hover {
+    transform: translateY(-2px);
+}
+
+#correct-btn { background: #06d6a0; }
+#wrong-btn { background: #ef476f; }
+
+#reset-btn {
+    background: #118ab2;
+    margin-top: 30px;
+}
+
+@media(max-width:600px){
+    .box { padding: 20px; font-size: 16px; min-width: 80px; }
+    .btn { font-size: 14px; padding: 10px 15px; }
+}
+</style>
+</head>
+<body>
+
+<h1>The $10,000 Pyramid</h1>
+
+<div id="score">Score: $0</div>
+
+<div id="pyramid"></div>
+
+<div class="buttons">
+    <button class="btn" id="correct-btn">Correct</button>
+    <button class="btn" id="wrong-btn">Wrong</button>
+</div>
+
+<button class="btn" id="reset-btn">Reset</button>
+
+<script>
+// Pyramid money values
+const moneyValues = [
+    "$10,000", 
+    "$7,500", "$7,500", 
+    "$5,000", "$5,000", "$5,000"
+];
+
+// Pyramid layout: 1,2,3 boxes
+const pyramidStructure = [
+    [0],
+    [1,2],
+    [3,4,5]
+];
+
+let currentBox = null;
+let score = 0;
+
+const pyramidDiv = document.getElementById('pyramid');
+
+// Create pyramid boxes
+pyramidStructure.forEach(rowIndexes => {
+    const rowDiv = document.createElement('div');
+    rowDiv.className = 'pyramid-row';
+    rowIndexes.forEach(index => {
+        const boxDiv = document.createElement('div');
+        boxDiv.className = 'box';
+        boxDiv.textContent = moneyValues[index];
+        boxDiv.dataset.value = moneyValues[index];
+        boxDiv.addEventListener('click', () => {
+            currentBox = boxDiv;
+            document.querySelectorAll('.box').forEach(b => b.classList.remove('selected'));
+            boxDiv.classList.add('selected');
+        });
+        rowDiv.appendChild(boxDiv);
+    });
+    pyramidDiv.appendChild(rowDiv);
+});
+
+// Buttons
+document.getElementById('correct-btn').addEventListener('click', () => {
+    if (!currentBox) return alert("Click a box first!");
+    currentBox.classList.add('correct');
+    currentBox.classList.remove('selected');
+    const valueNum = parseInt(currentBox.dataset.value.replace(/\$|,/g, ''));
+    score += valueNum;
+    document.getElementById('score').textContent = `Score: $${score.toLocaleString()}`;
+    currentBox = null;
+});
+
+document.getElementById('wrong-btn').addEventListener('click', () => {
+    if (!currentBox) return alert("Click a box first!");
+    currentBox.classList.add('wrong');
+    currentBox.classList.remove('selected');
+    currentBox = null;
+});
+
+document.getElementById('reset-btn').addEventListener('click', () => {
+    document.querySelectorAll('.box').forEach(box => {
+        box.classList.remove('correct', 'wrong', 'selected');
+    });
+    score = 0;
+    document.getElementById('score').textContent = `Score: $0`;
+    currentBox = null;
+});
+</script>
+
+</body>
+</html>

@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Color Call</title>
+<style>
+  body {
+    margin: 0;
+    background: #f2f2f2;
+    font-family: "Poppins", sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-top: 40px;
+  }
+
+  h1 {
+    margin-bottom: 20px;
+  }
+
+  #card-container {
+    position: relative;
+    width: 330px;
+    height: 480px;
+    margin-top: 20px;
+  }
+
+  #card {
+    width: 100%;
+    height: 100%;
+    border-radius: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 80px;
+    font-weight: 700;
+    color: black;
+    box-shadow: 0px 6px 20px rgba(0,0,0,0.25);
+    visibility: hidden;
+    opacity: 0;
+    transition: opacity 1s ease-in;
+  }
+
+  #countdown {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 120px;
+    font-weight: 700;
+    color: black;
+    transition: all 0.7s ease-in;
+  }
+
+  #startBtn {
+    margin-top: 40px;
+    padding: 14px 34px;
+    background: #007bff;
+    color: white;
+    border: none;
+    border-radius: 10px;
+    font-size: 24px;
+    cursor: pointer;
+  }
+  #startBtn:hover {
+    background: #0066d1;
+  }
+</style>
+</head>
+<body>
+
+<h1>Color Call</h1>
+
+<div id="card-container">
+  <div id="card"></div>
+  <div id="countdown"></div>
+</div>
+
+<button id="startBtn" disabled>Loading Voices...</button>
+
+<script>
+const colors = ["red", "blue", "yellow", "orange", "green"];
+const countdownEl = document.getElementById("countdown");
+const card = document.getElementById("card");
+const startBtn = document.getElementById("startBtn");
+
+let femaleVoice = null;
+let countdownActive = false;
+
+// Pick natural female voice
+function pickNaturalFemaleVoice() {
+    const voices = speechSynthesis.getVoices();
+    const preferred = ["Samantha", "Microsoft Zira Desktop", "Google US English"];
+    for (let name of preferred) {
+        let v = voices.find(voice => voice.name === name);
+        if (v) return v;
+    }
+    let fallback = voices.find(v => v.lang.startsWith("en") && v.name.toLowerCase().includes("female"));
+    if (fallback) return fallback;
+    return voices.find(v => v.lang.startsWith("en")) || voices[0];
+}
+
+// Wait for voices to load
+function waitForVoices(callback) {
+    let interval = setInterval(() => {
+        if (speechSynthesis.getVoices().length > 0) {
+            femaleVoice = pickNaturalFemaleVoice();
+            clearInterval(interval);
+            callback();
+        }
+    }, 100);
+}
+
+waitForVoices(() => {
+    startBtn.disabled = false;
+    startBtn.textContent = "Start";
+});
+
+startBtn.addEventListener("click", () => {
+    if (countdownActive) return;
+    countdownActive = true;
+    startBtn.disabled = true;
+
+    card.style.visibility = "hidden";
+    card.style.opacity = 0;
+    countdownEl.style.transform = "translate(-50%, -50%) scale(1)";
+    countdownEl.style.opacity = 1;
+    countdownEl.textContent = "";
+    card.style.background = "#fff";
+
+    let count = 3;
+    const interval = setInterval(() => {
+        countdownEl.textContent = count;
+        countdownEl.style.transform = "translate(-50%, -50%) scale(1.5)";
+        countdownEl.style.opacity = 1;
+
+        setTimeout(() => {
+            countdownEl.style.transform = "translate(-50%, -50%) scale(0.1)";
+            countdownEl.style.opacity = 0;
+        }, 500);
+
+        count--;
+        if (count < 0) {
+            clearInterval(interval);
+            const color = colors[Math.floor(Math.random() * colors.length)];
+            card.style.background = color;
+            card.textContent = color.toLowerCase();
+            card.style.visibility = "visible";
+
+            setTimeout(() => { card.style.opacity = 1; }, 50);
+
+            countdownEl.textContent = "";
+
+            // Speak with natural female voice
+            const utter = new SpeechSynthesisUtterance(color);
+            utter.voice = femaleVoice;
+            utter.rate = 0.85;
+            utter.pitch = 1.05;
+            speechSynthesis.speak(utter);
+
+            countdownActive = false;
+            startBtn.disabled = false;
+        }
+    }, 900);
+});
+</script>
+
+</body>
+</html>

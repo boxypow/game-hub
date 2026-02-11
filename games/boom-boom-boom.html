@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Boom Boom Boom 💣</title>
+<style>
+  body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    text-align: center;
+    background: linear-gradient(to bottom, #1e3c72, #2a5298);
+    color: white;
+    min-height: 100vh;
+    margin: 0;
+    padding: 20px;
+  }
+
+  h2 { font-size: 36px; margin-bottom: 10px; text-shadow: 2px 2px 5px #000; }
+  .container { display: flex; justify-content: center; gap: 50px; margin: 20px; flex-wrap: wrap; }
+
+  .grid-container { text-align: center; position: relative; }
+  .grid-container h3 { margin: 5px 0; font-size: 20px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 90px); gap: 8px; margin: 10px; }
+
+  .cell {
+    width: 90px; height: 90px;
+    background: linear-gradient(145deg, #6fb1fc, #3a8ee6);
+    display: flex; justify-content: center; align-items: center;
+    cursor: pointer;
+    font-weight: bold; font-size: 36px; border-radius: 15px;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.4);
+    transition: transform 0.2s, background 0.2s;
+    color: white;
+    position: relative;
+  }
+
+  .cell:hover { transform: scale(1.08); }
+
+  .hit {
+    background: linear-gradient(135deg,#ff4b2b,#ff416c);
+    color: white;
+    animation: explode 0.3s;
+  }
+
+  .miss {
+    background: linear-gradient(135deg,#28a745,#71d88b);
+    color: white;
+    animation: fade 0.3s;
+  }
+
+  @keyframes explode {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.2) rotate(10deg); }
+    100% { transform: scale(1); }
+  }
+
+  @keyframes fade {
+    0% { opacity: 0; }
+    50% { opacity: 1; }
+    100% { opacity: 1; }
+  }
+
+  .message { 
+    position: absolute; 
+    top: 50%; 
+    left: 50%; 
+    transform: translate(-50%, -45%); /* slightly raised */
+    background-color: black; 
+    color: yellow; 
+    font-size: 72px; 
+    font-weight: bold; 
+    padding: 25px 50px; 
+    border-radius: 15px;
+    display: none;
+    pointer-events: none;
+    text-align: center;
+    box-shadow: 0 0 20px gold, 0 0 40px orange;
+    animation: pulse 1s infinite;
+  }
+
+  @keyframes pulse {
+    0% { transform: translate(-50%, -45%) scale(1); }
+    50% { transform: translate(-50%, -45%) scale(1.1); }
+    100% { transform: translate(-50%, -45%) scale(1); }
+  }
+
+  #controls {
+    margin-top: 20px;
+  }
+
+  #info {
+    font-size: 20px; 
+    color: #fff;
+    background: rgba(0,0,0,0.5);
+    display: inline-block;
+    padding: 10px 20px;
+    border-radius: 15px;
+    text-shadow: 1px 1px 3px #000;
+  }
+
+  #resetBtn {
+    background: linear-gradient(45deg,#ff416c,#ff4b2b);
+    border: none; border-radius: 15px;
+    color: white; font-size: 20px;
+    padding: 12px 30px; cursor: pointer;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.4);
+    margin-top: 10px;
+    transition: transform 0.2s, box-shadow 0.2s;
+    display: block;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  #resetBtn:hover {
+    transform: scale(1.05);
+    box-shadow: 0 6px 15px rgba(0,0,0,0.5);
+  }
+</style>
+</head>
+<body>
+
+<h2>Boom Boom Boom 💣</h2>
+<div class="container">
+  <div class="grid-container">
+    <h3>Player 1 Grid</h3>
+    <div id="player1Grid" class="grid"></div>
+    <div id="msg1" class="message">You Win!</div>
+  </div>
+  <div class="grid-container">
+    <h3>Player 2 Grid</h3>
+    <div id="player2Grid" class="grid"></div>
+    <div id="msg2" class="message">You Win!</div>
+  </div>
+</div>
+
+<div id="controls">
+  <p id="info">Player 2: Place 3 bombs on Player 1 Grid</p>
+  <button id="resetBtn">Reset</button>
+</div>
+
+<script>
+const size = 3;
+let player1Bombs = [];
+let player2Bombs = [];
+let phase = 'P2_PLACE';
+let p1Hits = 0;
+let p2Hits = 0;
+
+const info = document.getElementById('info');
+const p1Grid = document.getElementById('player1Grid');
+const p2Grid = document.getElementById('player2Grid');
+const msg1 = document.getElementById('msg1');
+const msg2 = document.getElementById('msg2');
+const resetBtn = document.getElementById('resetBtn');
+
+function createGrid(gridEl, bombs=[], showBombs=false) {
+  gridEl.innerHTML = '';
+  for(let i=0;i<size*size;i++){
+    const cell = document.createElement('div');
+    cell.className = 'cell';
+    cell.dataset.index = i;
+    cell.dataset.clicked = 'false';
+    if(showBombs && bombs.includes(i)) cell.textContent = '💣';
+    gridEl.appendChild(cell);
+  }
+}
+
+function showBombsBriefly(gridEl, bombs, callback){
+  createGrid(gridEl, bombs, true);
+  setTimeout(() => {
+    createGrid(gridEl);
+    if(callback) callback();
+  }, 500);
+}
+
+function handleClick(gridEl,index,cell){
+  if(cell.dataset.clicked === 'true') return;
+  cell.dataset.clicked='true';
+
+  if(phase==='P2_PLACE' && gridEl===p1Grid){
+    if(!player1Bombs.includes(index)) player1Bombs.push(index);
+    cell.textContent='💣';
+    if(player1Bombs.length===3){
+      showBombsBriefly(p1Grid, player1Bombs, ()=>{
+        phase='P1_PLACE';
+        info.textContent='Player 1: Place 3 bombs on Player 2 Grid';
+      });
+    }
+  } else if(phase==='P1_PLACE' && gridEl===p2Grid){
+    if(!player2Bombs.includes(index)) player2Bombs.push(index);
+    cell.textContent='💣';
+    if(player2Bombs.length===3){
+      showBombsBriefly(p2Grid, player2Bombs, ()=>{
+        phase='GUESS';
+        info.textContent='Guess phase: Click cells to find bombs';
+      });
+    }
+  } else if(phase==='GUESS'){
+    if(gridEl===p2Grid){
+      if(player2Bombs.includes(index)){
+        cell.textContent='💣';
+        cell.classList.add('hit');
+        p1Hits++;
+        if(p1Hits===3){ 
+          msg1.style.display='flex';
+          info.textContent='Player 1 Wins!';
+          return;
+        }
+      } else cell.classList.add('miss');
+    }
+    if(gridEl===p1Grid){
+      if(player1Bombs.includes(index)){
+        cell.textContent='💣';
+        cell.classList.add('hit');
+        p2Hits++;
+        if(p2Hits===3){ 
+          msg2.style.display='flex';
+          info.textContent='Player 2 Wins!';
+          return;
+        }
+      } else cell.classList.add('miss');
+    }
+  }
+}
+
+function resetGame() {
+  player1Bombs = [];
+  player2Bombs = [];
+  phase = 'P2_PLACE';
+  p1Hits = 0;
+  p2Hits = 0;
+  info.textContent = 'Player 2: Place 3 bombs on Player 1 Grid';
+  msg1.style.display = 'none';
+  msg2.style.display = 'none';
+  createGrid(p1Grid);
+  createGrid(p2Grid);
+}
+
+resetGame();
+
+p1Grid.addEventListener('click', (e) => {
+  if(e.target.classList.contains('cell')) handleClick(p1Grid, parseInt(e.target.dataset.index), e.target);
+});
+p2Grid.addEventListener('click', (e) => {
+  if(e.target.classList.contains('cell')) handleClick(p2Grid, parseInt(e.target.dataset.index), e.target);
+});
+resetBtn.addEventListener('click', resetGame);
+</script>
+
+</body>
+</html>

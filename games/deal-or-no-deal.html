@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Deal or No Deal</title>
+<style>
+  :root{
+    --bg1: #0f1724;
+    --bg2: #18304b;
+    --accent: #ffd166;
+    --accent-dark: #e6b84a;
+    --card: #0b1220;
+    --muted: #7b8a99;
+    --success: #2ee6a7;
+    --danger: #ff6b6b;
+  }
+  body{
+    margin:0; font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    background: linear-gradient(180deg,var(--bg1),var(--bg2));
+    color: #fff; min-height:100vh; display:flex; flex-direction:column; align-items:center;
+  }
+  header{padding:18px 16px; text-align:center;}
+  h1{margin:0;font-weight:700;letter-spacing:0.5px}
+  .game-wrap{display:flex; gap:20px; width:95%; max-width:1200px; padding:20px; box-sizing:border-box;}
+  .left{
+    flex:1.25; background:linear-gradient(180deg,#071028,#0b1a2b); border-radius:14px; padding:16px; box-shadow:0 10px 30px rgba(0,0,0,0.5);
+  }
+  .instructions{font-size:14px;color:var(--muted);margin-bottom:12px}
+  .cases-grid{display:grid; grid-template-columns:repeat(7,1fr); gap:10px; margin-top:8px}
+  .case{
+    background:linear-gradient(180deg,#132033,#0e2a3d); border:3px solid #000; border-radius:8px; height:56px;
+    display:flex; align-items:center; justify-content:center; font-weight:700; cursor:pointer; user-select:none;
+    transition:transform .12s ease, box-shadow .12s ease, opacity .12s;
+    box-shadow: inset 0 -6px 12px rgba(0,0,0,0.4);
+    color:#ffd;
+  }
+  .case:hover{transform:translateY(-4px); box-shadow:0 8px 18px rgba(0,0,0,.45)}
+  .case.opened{opacity:.18; cursor:default; transform:none; box-shadow:none;}
+  .case .num{font-size:18px}
+  .personal-case{margin-top:10px; font-size:14px; color:var(--muted)}
+  .right{
+    flex:.85; background:linear-gradient(180deg,#071028,#081526); border-radius:14px; padding:16px; box-shadow:0 10px 30px rgba(0,0,0,0.5);
+    display:flex; flex-direction:column;
+  }
+  .money-list-title{font-size:18px; font-weight:800; margin-bottom:8px}
+  .money-grid{ display:grid; grid-template-columns: 1fr 1fr; gap:6px 10px; margin-bottom:12px}
+  .money-item{padding:8px 10px; border-radius:6px; background:linear-gradient(180deg,#071b2b,#052033); display:flex; justify-content:space-between; align-items:center; font-weight:700; font-size:14px}
+  .money-item.removed{opacity:.22; text-decoration:line-through; color:var(--muted); font-weight:600}
+  .bank-area{margin-top:auto; text-align:center; display:flex; flex-direction:column; gap:12px;}
+  .offer-box{margin:10px 0; padding:14px; background:linear-gradient(180deg,#0e2a3d,#06202b); border-radius:10px; border:2px solid rgba(255,209,102,0.08)}
+  .offer-amount{font-size:30px; font-weight:800; color:var(--accent); margin:6px 0}
+  .buttons{display:flex; gap:12px; justify-content:center; margin-top:10px}
+  .btn{padding:10px 16px; border-radius:8px; font-weight:700; cursor:pointer; border:none}
+  .btn.deal{background:var(--accent); color:#000}
+  .btn.nodeal{background:transparent; color:#fff; border:2px solid rgba(255,255,255,0.08)}
+  /* Reset button normal size */
+  #restartBtn{padding:6px 12px; font-size:14px;}
+  .meta{display:flex; gap:10px; justify-content:space-between; align-items:center; margin-top:12px; font-size:14px; color:var(--muted)}
+  .modal-back{position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:linear-gradient(180deg, rgba(0,0,0,0.4), rgba(0,0,0,0.6)); z-index:40}
+  .modal{background:#071223; padding:20px; border-radius:12px; width:90%; max-width:480px; border:2px solid rgba(255,209,102,0.08); text-align:center}
+  .modal h2{margin:0 0 8px}
+  .modal p{color:var(--muted); margin:8px 0 18px}
+  .modal .actions{display:flex; gap:12px; justify-content:center}
+  @media (max-width:900px){
+    .game-wrap{flex-direction:column}
+    .cases-grid{grid-template-columns:repeat(5,1fr)}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Deal or No Deal</h1>
+  <div style="font-size:14px;color:var(--muted)">Pick your case. Open cases each round. Get offers from the Banker.</div>
+</header>
+
+<div class="game-wrap" id="gameWrap">
+  <section class="left">
+    <div class="instructions" id="status">Pick your personal case to begin.</div>
+    <div style="display:flex; gap:12px; align-items:center; justify-content:space-between;">
+      <div>
+        <div class="personal-case">Your case: <span id="personalCase">—</span></div>
+        <div style="font-size:13px;color:var(--muted)">Round: <strong id="roundLabel">0</strong> • To open this round: <strong id="toOpen">—</strong></div>
+      </div>
+    </div>
+
+    <div class="cases-grid" id="casesGrid" style="margin-top:12px;"></div>
+  </section>
+
+  <aside class="right">
+    <div class="money-list-title">Remaining Prize Bank</div>
+    <div class="money-grid" id="moneyList"></div>
+
+    <div class="bank-area">
+      <div class="offer-box" id="offerBox">
+        <div style="font-size:14px;color:var(--muted)">Banker's Offer</div>
+        <div class="offer-amount" id="offerAmount">—</div>
+        <div style="font-size:13px;color:var(--muted)">Decide: Deal or No Deal</div>
+        <div class="buttons">
+          <button class="btn deal" id="dealBtn">Deal</button>
+          <button class="btn nodeal" id="noDealBtn">No Deal</button>
+        </div>
+      </div>
+
+      <div class="meta">
+        <div>Cases opened: <strong id="openedCount">0</strong></div>
+        <div>Remaining: <strong id="remainingCount">26</strong></div>
+      </div>
+
+      <!-- Reset button at bottom -->
+      <div style="display:flex; justify-content:center; margin-top:8px;">
+        <button class="btn nodeal" id="restartBtn" title="Reset">Reset</button>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<div class="modal-back" id="modalBack">
+  <div class="modal" id="modal">
+    <h2 id="modalTitle">Title</h2>
+    <p id="modalText">Text</p>
+    <div class="actions"></div>
+  </div>
+</div>
+
+<!-- Sounds -->
+<audio id="sCaseOpen" src="https://cdn.jsdelivr.net/gh/mixkit/mixkit/notification/popup.m4a"></audio>
+<audio id="sOffer" src="https://cdn.jsdelivr.net/gh/mixkit/mixkit/sfx/notification_small_003.wav"></audio>
+<audio id="sDeal" src="https://cdn.jsdelivr.net/gh/mixkit/mixkit/sfx/notification_telephone_01.wav"></audio>
+<audio id="sNoDeal" src="https://cdn.jsdelivr.net/gh/mixkit/mixkit/sfx/tone_notification_003.wav"></audio>
+
+<script>
+const PRIZES = [
+  0.01, 1, 5, 10, 25, 50, 75, 100, 200, 300, 400, 500,
+  750, 1000, 5000, 10000, 25000, 50000, 75000, 100000,
+  200000, 300000, 400000, 500000, 750000, 1000000
+];
+const OPEN_COUNTS = [6,5,4,3,2,1,1,1];
+
+let cases=[], personalCase=null, roundIndex=-1, toOpenThisRound=0, openedCount=0, gameActive=true;
+
+const casesGrid = document.getElementById('casesGrid');
+const moneyList = document.getElementById('moneyList');
+const status = document.getElementById('status');
+const personalCaseEl = document.getElementById('personalCase');
+const roundLabel = document.getElementById('roundLabel');
+const toOpenEl = document.getElementById('toOpen');
+const openedCountEl = document.getElementById('openedCount');
+const remainingCountEl = document.getElementById('remainingCount');
+const offerAmountEl = document.getElementById('offerAmount');
+const dealBtn = document.getElementById('dealBtn');
+const noDealBtn = document.getElementById('noDealBtn');
+const restartBtn = document.getElementById('restartBtn');
+const modalBack = document.getElementById('modalBack');
+const modal = document.getElementById('modal');
+const modalTitle = document.getElementById('modalTitle');
+const modalText = document.getElementById('modalText');
+const modalActions = modal.querySelector('.actions');
+
+const sCaseOpen = document.getElementById('sCaseOpen');
+const sOffer = document.getElementById('sOffer');
+const sDeal = document.getElementById('sDeal');
+const sNoDeal = document.getElementById('sNoDeal');
+
+function initGame(){
+  const shuffled = PRIZES.slice().sort(()=>Math.random()-0.5);
+  cases = shuffled.map((p,i)=>({id:i+1, prize:p, opened:false}));
+  personalCase = null; roundIndex=-1; toOpenThisRound=0; openedCount=0; gameActive=true;
+
+  renderCases();
+  renderMoneyList();
+  updateStatus("Pick your personal case to begin.");
+  personalCaseEl.textContent = '—';
+  roundLabel.textContent = '0';
+  toOpenEl.textContent = '—';
+  openedCountEl.textContent='0';
+  remainingCountEl.textContent='26';
+  offerAmountEl.textContent = '—';
+  closeModal();
+}
+
+function renderCases(){
+  casesGrid.innerHTML = '';
+  for(let c of cases){
+    const el = document.createElement('div');
+    el.className = 'case';
+    el.dataset.id = c.id;
+    el.innerHTML = `<div class="num">${c.id}</div>`;
+    if(c.opened) el.classList.add('opened');
+    el.addEventListener('click', ()=>onCaseClick(c.id));
+    casesGrid.appendChild(el);
+  }
+}
+
+function renderMoneyList(){
+  const remaining = cases.filter(c=>!c.opened).map(c=>c.prize);
+  if(personalCase && !personalCase.revealed) remaining.push(personalCase.prize);
+  const sorted = remaining.slice().sort((a,b)=>a-b);
+  const half = Math.ceil(sorted.length / 2);
+  const left = sorted.slice(0, half);
+  const right = sorted.slice(half);
+
+  moneyList.innerHTML = '';
+  const maxRows = Math.max(left.length, right.length);
+  for(let i=0;i<maxRows;i++){
+    const lVal = left[i]!==undefined ? left[i]: null;
+    const rVal = right[i]!==undefined ? right[i]: null;
+
+    if(lVal!==null){
+      const divL = document.createElement('div');
+      divL.className = 'money-item';
+      if(!isPrizeStillPresent(lVal)) divL.classList.add('removed');
+      divL.dataset.value = lVal;
+      divL.innerHTML = `<span>${formatMoney(lVal)}</span><span id="m-${lVal}">${formatMoney(lVal)}</span>`;
+      moneyList.appendChild(divL);
+    }
+    else {const spacer=document.createElement('div');spacer.className='money-item';spacer.style.visibility='hidden';moneyList.appendChild(spacer);}
+    if(rVal!==null){
+      const divR = document.createElement('div');
+      divR.className = 'money-item';
+      if(!isPrizeStillPresent(rVal)) divR.classList.add('removed');
+      divR.dataset.value = rVal;
+      divR.innerHTML = `<span>${formatMoney(rVal)}</span><span id="m-${rVal}">${formatMoney(rVal)}</span>`;
+      moneyList.appendChild(divR);
+    } else {const spacer=document.createElement('div');spacer.className='money-item';spacer.style.visibility='hidden';moneyList.appendChild(spacer);}
+  }
+}
+
+function isPrizeStillPresent(value){
+  const inUnopened = cases.some(c=>!c.opened && (!personalCase || c.id!==personalCase.id) && c.prize===value);
+  const inPersonal = personalCase && !personalCase.revealed && personalCase.prize===value;
+  return inUnopened || inPersonal;
+}
+
+function onCaseClick(id){
+  if(!gameActive) return;
+  const c = cases.find(x=>x.id===id);
+  if(!personalCase){
+    personalCase = {...c, revealed:false};
+    const el = document.querySelector(`.case[data-id="${id}"]`);
+    el.style.boxShadow = '0 6px 20px rgba(255,209,102,0.12)';
+    el.style.transform = 'translateY(-2px)';
+    el.style.borderColor = 'rgba(255,209,102,0.6)';
+    updateStatus(`You chose case #${id} as your personal case. Open ${OPEN_COUNTS[0]} cases.`);
+    personalCaseEl.textContent = `#${id}`;
+    roundIndex = 0;
+    toOpenThisRound = OPEN_COUNTS[roundIndex];
+    roundLabel.textContent = roundIndex+1;
+    toOpenEl.textContent = toOpenThisRound;
+    renderMoneyList();
+    return;
+  }
+  if(personalCase && c.id===personalCase.id) return;
+  if(c.opened) return;
+  openCase(c);
+}
+
+function openCase(caseObj){
+  caseObj.opened=true; openedCount++;
+  openedCountEl.textContent=openedCount;
+  remainingCountEl.textContent = cases.filter(c=>!c.opened && c.id!==personalCase.id).length;
+  updateStatus(`Opened case #${caseObj.id}: ${formatMoney(caseObj.prize)}`);
+  playSound(sCaseOpen);
+
+  const el = document.querySelector(`.case[data-id="${caseObj.id}"]`);
+  if(el){
+    el.classList.add('opened');
+    el.innerHTML = `<div style="text-align:center;font-size:12px"><div style="color:var(--muted)">#${caseObj.id}</div><div style="font-weight:800;margin-top:6px">${formatMoney(caseObj.prize)}</div></div>`;
+  }
+
+  renderMoneyList();
+  if(roundIndex>=0 && toOpenThisRound>0){toOpenThisRound--;toOpenEl.textContent=toOpenThisRound;}
+  if(roundIndex>=0 && toOpenThisRound===0) setTimeout(()=>presentOffer(),700);
+}
+
+function presentOffer(){
+  const remaining = remainingPrizes();
+  const avg = average(remaining);
+  const factor = offerFactor(roundIndex);
+  let offer = Math.round((avg*factor)/100)*100;
+  if(offer===0) offer=Math.round(avg);
+  offerAmountEl.textContent = formatMoney(offer);
+  playSound(sOffer);
+  updateStatus(`The Banker offers ${formatMoney(offer)}. Deal or No Deal?`);
+  showModal("Banker's Offer", `The Banker offers <strong>${formatMoney(offer)}</strong>. Take the deal?`, [
+    {text:"Deal", cls:"deal", action:()=>takeDeal(offer)},
+    {text:"No Deal", cls:"nodeal", action:()=>noDeal()}
+  ]);
+}
+
+function offerFactor(idx){const factors=[0.25,0.3,0.4,0.5,0.65,0.75,0.85,0.95];return factors[Math.min(idx,factors.length-1)];}
+function takeDeal(amount){gameActive=false; playSound(sDeal); showModal("Deal Accepted", `You accepted ${formatMoney(amount)}. Now reveal your personal case.`, [{text:"Reveal My Case", cls:"deal", action:()=>revealPersonalThenEnd(amount)}]);}
+function revealPersonalThenEnd(amount){revealPersonalCase(); const prize = personalCase.prize; setTimeout(()=>{showModal("Final Result", `Your case contained ${formatMoney(prize)}. You took ${formatMoney(amount)}.`, [{text:"Play Again", cls:"deal", action:()=>initGame()}]);},800);}
+function noDeal(){playSound(sNoDeal); updateStatus("No Deal — continue playing."); closeModal(); roundIndex++; if(roundIndex >= OPEN_COUNTS.length) toOpenThisRound = cases.filter(c=>!c.opened && c.id!==personalCase.id).length; else toOpenThisRound = OPEN_COUNTS[roundIndex]; roundLabel.textContent = Math.max(1, roundIndex+1); toOpenEl.textContent = toOpenThisRound;}
+
+function revealPersonalCase(){
+  personalCase.revealed = true;
+  const el = document.querySelector(`.case[data-id="${personalCase.id}"]`);
+  if(el){
+    el.classList.add('opened');
+    el.innerHTML = `<div style="text-align:center;font-size:12px"><div style="color:var(--muted)">#${personalCase.id}</div><div style="font-weight:800;margin-top:6px">${formatMoney(personalCase.prize)}</div></div>`;
+  }
+  renderMoneyList();
+}
+
+function remainingPrizes(){return cases.filter(c=>!c.opened).map(c=>c.prize).concat(personalCase && !personalCase.revealed ? [personalCase.prize]:[]);}
+function average(arr){return arr.reduce((a,b)=>a+b,0)/arr.length;}
+function formatMoney(val){return "¥"+val.toLocaleString('en-US',{maximumFractionDigits:0});}
+function updateStatus(msg){status.textContent=msg;}
+function playSound(audio){audio.pause(); audio.currentTime=0; audio.play();}
+function showModal(title,text,actions=[]){modalTitle.innerHTML=title; modalText.innerHTML=text; modalActions.innerHTML=''; actions.forEach(a=>{const b=document.createElement('button');b.className=`btn ${a.cls}`;b.textContent=a.text;b.addEventListener('click',a.action);modalActions.appendChild(b);}); modalBack.style.display='flex';}
+function closeModal(){modalBack.style.display='none';}
+
+restartBtn.addEventListener('click',()=>{if(confirm("Reset game?")) initGame();});
+
+initGame();
+</script>
+</body>
+</html>

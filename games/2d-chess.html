@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2D Chess with Castling</title>
+<style>
+body {
+  background-color: #555;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-family: Arial, sans-serif;
+  margin: 0;
+  min-height: 100vh;
+}
+h1 { color: #fff; margin: 20px; }
+#turnLabel { color: #fff; margin-bottom: 10px; font-size: 1.2em; }
+#board {
+  display: grid;
+  grid-template-columns: repeat(8, 80px);
+  grid-template-rows: repeat(8, 80px);
+  border: 3px solid #444;
+}
+.cell {
+  width: 80px;
+  height: 80px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  font-size: 3em;
+  cursor: pointer;
+  border: 1px solid #333;
+}
+.light { background-color: #f0d9b5; }
+.dark { background-color: #b58863; }
+.highlight { background-color: #88ff88 !important; }
+.castle { background-color: #88ccff !important; }
+.piece { pointer-events: none; }
+</style>
+</head>
+<body>
+
+<h1>2D Chess</h1>
+<div id="turnLabel">White's turn</div>
+<div id="board"></div>
+
+<script>
+const board = document.getElementById('board');
+const turnLabel = document.getElementById('turnLabel');
+const SIZE = 8;
+let boardState = [];
+let selectedPiece = null;
+let currentPlayer = 'white';
+let gameOver = false;
+
+// Unicode pieces
+const piecesUnicode = {
+  'white': { 'K':'♔','Q':'♕','R':'♖','B':'♗','N':'♘','P':'♙' },
+  'black': { 'K':'♚','Q':'♛','R':'♜','B':'♝','N':'♞','P':'♟' }
+};
+
+// initialize board array
+for(let r=0;r<SIZE;r++){
+  const row=[];
+  for(let c=0;c<SIZE;c++){
+    const cell=document.createElement('div');
+    cell.classList.add('cell', (r+c)%2===0?'light':'dark');
+    cell.dataset.row=r;
+    cell.dataset.col=c;
+    board.appendChild(cell);
+    row.push(null);
+  }
+  boardState.push(row);
+}
+
+// initial piece setup
+const initialRows = [
+  ['R','N','B','Q','K','B','N','R'],
+  ['P','P','P','P','P','P','P','P']
+];
+
+function addPiece(r,c,color,type){
+  const piece=document.createElement('div');
+  piece.textContent=piecesUnicode[color][type];
+  piece.style.color=color;
+  piece.classList.add('piece');
+  piece.dataset.row=r;
+  piece.dataset.col=c;
+  piece.dataset.color=color;
+  piece.dataset.type=type;
+  piece.hasMoved = false;
+  board.children[r*SIZE+c].appendChild(piece);
+  boardState[r][c]={color,type,element:piece,hasMoved:false};
+}
+
+// place black pieces
+for(let c=0;c<SIZE;c++){
+  addPiece(0,c,'black',initialRows[0][c]);
+  addPiece(1,c,'black',initialRows[1][c]);
+}
+// place white pieces
+for(let c=0;c<SIZE;c++){
+  addPiece(6,c,'white',initialRows[1][c]);
+  addPiece(7,c,'white',initialRows[0][c]);
+}
+
+// clear highlights
+function clearHighlights(){
+  board.querySelectorAll('.highlight, .castle').forEach(c=>{
+    c.classList.remove('highlight','castle');
+  });
+}
+
+// get possible moves
+function getMoves(piece,r,c){
+  const moves=[];
+  const type=piece.type;
+  const color=piece.color;
+
+  if(type==='P'){
+    const dir = color==='white' ? -1 : 1;
+    const startRow = color==='white' ? 6 : 1;
+
+    const oneStep = r + dir;
+    if(oneStep>=0 && oneStep<SIZE && !boardState[oneStep][c]) moves.push([oneStep,c]);
+    const twoStep = r + dir*2;
+    if(r===startRow && twoStep>=0 && twoStep<SIZE && !boardState[oneStep][c] && !boardState[twoStep][c])
+      moves.push([twoStep,c]);
+    [-1,1].forEach(dc=>{
+      const nr = r + dir;
+      const nc = c + dc;
+      if(nr>=0 && nr<SIZE && nc>=0 && nc<SIZE && boardState[nr][nc] && boardState[nr][nc].color!==color)
+        moves.push([nr,nc]);
+    });
+    return moves;
+  }
+
+  const directions={
+    'R': [[-1,0],[1,0],[0,-1],[0,1]],
+    'B': [[-1,-1],[-1,1],[1,-1],[1,1]],
+    'Q': [[-1,-1],[-1,1],[1,-1],[1,1],[-1,0],[1,0],[0,-1],[0,1]],
+    'K': [[-1,-1],[-1,1],[1,-1],[1,1],[-1,0],[1,0],[0,-1],[0,1]],
+    'N': [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]
+  };
+
+  if(type==='N'||type==='K'){
+    directions[type].forEach(([dr,dc])=>{
+      const nr=r+dr,nc=c+dc;
+      if(nr>=0 && nr<SIZE && nc>=0 && nc<SIZE){
+        if(!boardState[nr][nc] || boardState[nr][nc].color!==color) moves.push([nr,nc]);
+      }
+    });
+  } else {
+    directions[type].forEach(([dr,dc])=>{
+      let nr=r+dr,nc=c+dc;
+      while(nr>=0 && nr<SIZE && nc>=0 && nc<SIZE){
+        if(!boardState[nr][nc]) moves.push([nr,nc]);
+        else { 
+          if(boardState[nr][nc].color!==color) moves.push([nr,nc]);
+          break;
+        }
+        nr+=dr; nc+=dc;
+      }
+    });
+  }
+
+  // Castling
+  if(type==='K' && !piece.hasMoved){
+    // kingside
+    if(boardState[r][c+3] && boardState[r][c+3].type==='R' && !boardState[r][c+3].hasMoved){
+      if(!boardState[r][c+1] && !boardState[r][c+2]){
+        moves.push([r,c+2,'castle','kingside']);
+      }
+    }
+    // queenside
+    if(boardState[r][c-4] && boardState[r][c-4].type==='R' && !boardState[r][c-4].hasMoved){
+      if(!boardState[r][c-1] && !boardState[r][c-2] && !boardState[r][c-3]){
+        moves.push([r,c-2,'castle','queenside']);
+      }
+    }
+  }
+
+  return moves;
+}
+
+// check detection
+function isKingInCheck(color){
+  let kingPos = null;
+  // find king
+  for(let r=0;r<SIZE;r++){
+    for(let c=0;c<SIZE;c++){
+      const p = boardState[r][c];
+      if(p && p.color===color && p.type==='K'){
+        kingPos = [r,c];
+      }
+    }
+  }
+  if(!kingPos) return false;
+  // see if any enemy can move to king
+  const enemy = color==='white'?'black':'white';
+  for(let r=0;r<SIZE;r++){
+    for(let c=0;c<SIZE;c++){
+      const p = boardState[r][c];
+      if(p && p.color===enemy){
+        const moves = getMoves(p,r,c);
+        if(moves.some(m=>m[0]===kingPos[0] && m[1]===kingPos[1])) return true;
+      }
+    }
+  }
+  return false;
+}
+
+// handle clicks
+board.addEventListener('click', e=>{
+  if(gameOver) return;
+
+  const cell = e.target.classList.contains('cell') ? e.target : e.target.parentElement;
+  const r = parseInt(cell.dataset.row);
+  const c = parseInt(cell.dataset.col);
+  const piece = boardState[r][c];
+
+  // select piece
+  if(piece && piece.color===currentPlayer){
+    selectedPiece = piece;
+    clearHighlights();
+    getMoves(piece,r,c).forEach(m=>{
+      if(m[2]==='castle'){
+        board.children[m[0]*SIZE + m[1]].classList.add('castle');
+      } else {
+        board.children[m[0]*SIZE + m[1]].classList.add('highlight');
+      }
+    });
+    return;
+  }
+
+  // move piece
+  if((cell.classList.contains('highlight') || cell.classList.contains('castle')) && selectedPiece){
+    const oldR = parseInt(selectedPiece.element.dataset.row);
+    const oldC = parseInt(selectedPiece.element.dataset.col);
+    const move = getMoves(selectedPiece,oldR,oldC).find(m=>m[0]===r && m[1]===c);
+
+    // capture check
+    let captured = boardState[r][c];
+    if(captured && captured.type==='K'){
+      captured.element.remove();
+      turnLabel.textContent = (selectedPiece.color==='white'?'White':'Black')+" Wins!";
+      gameOver = true;
+      return;
+    }
+
+    // Castling
+    if(move && move[2]==='castle'){
+      if(move[3]==='kingside'){
+        // move king
+        boardState[r][c] = selectedPiece;
+        boardState[oldR][oldC] = null;
+        selectedPiece.element.dataset.row = r;
+        selectedPiece.element.dataset.col = c;
+        cell.appendChild(selectedPiece.element);
+        selectedPiece.hasMoved = true;
+        boardState[r][c].hasMoved = true;
+        // move rook
+        const rook = boardState[r][oldC+3];
+        boardState[r][c-1] = rook;
+        boardState[r][oldC+3] = null;
+        board.children[r*SIZE + (c-1)].appendChild(rook.element);
+        rook.element.dataset.col = c-1;
+        rook.element.dataset.row = r;
+        rook.hasMoved = true;
+      } else if(move[3]==='queenside'){
+        boardState[r][c] = selectedPiece;
+        boardState[oldR][oldC] = null;
+        selectedPiece.element.dataset.row = r;
+        selectedPiece.element.dataset.col = c;
+        cell.appendChild(selectedPiece.element);
+        selectedPiece.hasMoved = true;
+        boardState[r][c].hasMoved = true;
+        const rook = boardState[r][oldC-4];
+        boardState[r][c+1] = rook;
+        boardState[r][oldC-4] = null;
+        board.children[r*SIZE + (c+1)].appendChild(rook.element);
+        rook.element.dataset.col = c+1;
+        rook.element.dataset.row = r;
+        rook.hasMoved = true;
+      }
+    } else {
+      // normal move or capture
+      if(boardState[r][c]) boardState[r][c].element.remove();
+      boardState[r][c] = selectedPiece;
+      boardState[oldR][oldC] = null;
+      selectedPiece.element.dataset.row = r;
+      selectedPiece.element.dataset.col = c;
+      cell.appendChild(selectedPiece.element);
+      selectedPiece.hasMoved = true;
+    }
+
+    selectedPiece = null;
+    clearHighlights();
+
+    // after move, check if the opponent's king is in check
+    const nextPlayer = currentPlayer==='white'?'black':'white';
+    if(isKingInCheck(nextPlayer)){
+      turnLabel.textContent = nextPlayer.charAt(0).toUpperCase()+nextPlayer.slice(1) + " is in Check!";
+    } else {
+      currentPlayer = nextPlayer;
+      turnLabel.textContent = (currentPlayer==='white'?'White':'Black')+"'s turn";
+    }
+  }
+});
+</script>
+
+</body>
+</html>

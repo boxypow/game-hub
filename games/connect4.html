@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Connect 4</title>
+<style>
+  body {
+    background-color: #222;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-family: Arial, sans-serif;
+    margin: 0;
+    height: 100vh;
+  }
+
+  h1 {
+    margin-top: 20px;
+    margin-bottom: 5px;
+    color: #fff;
+  }
+
+  #current-player {
+    margin-bottom: 20px;
+    color: #fff;
+    font-size: 18px;
+  }
+
+  #board {
+    display: grid;
+    grid-template-columns: repeat(7, 70px);
+    grid-template-rows: repeat(6, 70px);
+    gap: 5px;
+    padding: 5px;
+    background-color: #0066cc; /* blue board */
+    border-radius: 15px;
+    position: relative;
+    border: 5px solid black; /* black border around board */
+  }
+
+  .cell {
+    background-color: #fff; /* white empty hole */
+    border-radius: 50%;
+    border: 3px solid black; /* black outline around empty holes */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 70px;
+    height: 70px;
+    overflow: hidden;
+  }
+
+  .chip {
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    transform: translateY(-100%);
+    transition: transform 0.3s ease;
+    border: 3px solid black; /* black outline on chips */
+  }
+
+  .flash {
+    animation: flash 0.5s infinite alternate;
+  }
+
+  @keyframes flash {
+    0% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.2); opacity: 0.6; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+
+  #top-chip {
+    position: absolute;
+    top: -70px;
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    pointer-events: none;
+    transform: translateX(-50%);
+    transition: left 0.05s;
+    border: 3px solid black; /* black outline on top chip */
+  }
+
+  #reset-button {
+    margin-top: 20px;
+    padding: 10px 20px;
+    font-size: 16px;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+
+<h1>Connect 4</h1>
+<div id="current-player">Current Player: YELLOW</div>
+<div id="board"></div>
+<div id="top-chip"></div>
+<button id="reset-button">Reset</button>
+
+<script>
+const ROWS = 6;
+const COLS = 7;
+
+const board = document.getElementById('board');
+const topChip = document.getElementById('top-chip');
+const currentPlayerText = document.getElementById('current-player');
+const resetButton = document.getElementById('reset-button');
+
+let currentPlayer = 'YELLOW';
+let gameOver = false;
+
+// Create cells
+const cells = [];
+for (let r = 0; r < ROWS; r++) {
+  const row = [];
+  for (let c = 0; c < COLS; c++) {
+    const cell = document.createElement('div');
+    cell.classList.add('cell');
+    board.appendChild(cell);
+    row.push(cell);
+  }
+  cells.push(row);
+}
+
+// Track board state
+let boardState = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+
+// Top chip follows mouse
+topChip.style.backgroundColor = currentPlayer;
+board.addEventListener('mousemove', e => {
+  if (gameOver) return;
+  const rect = board.getBoundingClientRect();
+  let x = e.clientX - rect.left;
+  if (x < 0) x = 0;
+  if (x > rect.width) x = rect.width;
+  let col = Math.floor(x / (rect.width / COLS));
+  topChip.style.left = `${col * (rect.width / COLS) + (rect.width / COLS) / 2}px`;
+});
+
+// Drop chip on click
+board.addEventListener('click', e => {
+  if (gameOver) return;
+
+  const rect = board.getBoundingClientRect();
+  let x = e.clientX - rect.left;
+  let col = Math.floor(x / (rect.width / COLS));
+
+  // Find lowest empty row
+  for (let r = ROWS - 1; r >= 0; r--) {
+    if (!boardState[r][col]) {
+      const chip = document.createElement('div');
+      chip.classList.add('chip');
+      chip.style.backgroundColor = currentPlayer;
+      cells[r][col].appendChild(chip);
+      setTimeout(() => chip.style.transform = 'translateY(0)', 10);
+
+      boardState[r][col] = currentPlayer;
+
+      // Check for winner
+      const winningCells = checkWinner(r, col);
+      if (winningCells) {
+        currentPlayerText.textContent = `${currentPlayer} Wins!`;
+        gameOver = true;
+        topChip.style.display = 'none'; // hide top chip after win
+        // Flash winning chips
+        for (const [wr, wc] of winningCells) {
+          const chipDiv = cells[wr][wc].querySelector('.chip');
+          if (chipDiv) chipDiv.classList.add('flash');
+        }
+      } else {
+        // Switch player
+        currentPlayer = currentPlayer === 'YELLOW' ? 'RED' : 'YELLOW';
+        topChip.style.backgroundColor = currentPlayer;
+        currentPlayerText.textContent = `Current Player: ${currentPlayer}`;
+      }
+      break;
+    }
+  }
+});
+
+// Check winner function (returns winning positions or null)
+function checkWinner(row, col) {
+  const color = boardState[row][col];
+  const directions = [
+    { dr: 0, dc: 1 },  // horizontal
+    { dr: 1, dc: 0 },  // vertical
+    { dr: 1, dc: 1 },  // diagonal \
+    { dr: 1, dc: -1 }  // diagonal /
+  ];
+
+  for (const {dr, dc} of directions) {
+    let count = 1;
+    let winningCells = [[row, col]];
+
+    // Forward
+    for (let i = 1; i < 4; i++) {
+      const r = row + dr * i;
+      const c = col + dc * i;
+      if (r >= 0 && r < ROWS && c >= 0 && c < COLS && boardState[r][c] === color) {
+        count++;
+        winningCells.push([r, c]);
+      } else break;
+    }
+
+    // Backward
+    for (let i = 1; i < 4; i++) {
+      const r = row - dr * i;
+      const c = col - dc * i;
+      if (r >= 0 && r < ROWS && c >= 0 && c < COLS && boardState[r][c] === color) {
+        count++;
+        winningCells.push([r, c]);
+      } else break;
+    }
+
+    if (count >= 4) return winningCells;
+  }
+
+  return null;
+}
+
+// Reset button
+resetButton.addEventListener('click', () => {
+  boardState = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+  cells.forEach(row => row.forEach(cell => cell.innerHTML = ''));
+  currentPlayer = 'YELLOW';
+  topChip.style.backgroundColor = currentPlayer;
+  topChip.style.display = 'block';
+  currentPlayerText.textContent = `Current Player: ${currentPlayer}`;
+  gameOver = false;
+});
+</script>
+
+</body>
+</html>

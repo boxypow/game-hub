@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Soccer Marble Game</title>
+<style>
+  body { 
+    background: linear-gradient(180deg,#4b8c3a,#2e5d1a); 
+    color: #fff; 
+    font-family: 'Segoe UI', Roboto, Arial; 
+    text-align: center; 
+    margin: 0; 
+    padding: 0;
+  }
+  h1 { 
+    margin: 20px 0 6px 0; 
+    font-size: 28px; 
+    color: #fff; 
+    text-shadow: 0 2px 0 rgba(0,0,0,0.4); 
+  }
+  #board { 
+    width: 720px; 
+    height: 260px; 
+    margin: 18px auto; 
+    background: linear-gradient(180deg,#3ca54c,#2b7c32); 
+    border-radius: 14px; 
+    position: relative; 
+    overflow: hidden; 
+    box-shadow: inset 0 6px 0 rgba(255,255,255,0.1), 0 6px 18px rgba(0,0,0,0.4); 
+    border: 6px solid #1e3d0f;
+  }
+  #marble { 
+    width: 24px; 
+    height: 24px; 
+    background: radial-gradient(circle at 30% 30%, #fff, #ddd 30%, #bbb 60%, #999 100%); 
+    border-radius: 50%; 
+    position: absolute; 
+    top: 120px; 
+    left: 348px; 
+    box-shadow: 0 6px 10px rgba(0,0,0,0.6), inset 0 2px 6px rgba(255,255,255,0.3); 
+    border: 1px solid rgba(0,0,0,0.4);
+  }
+  #leftPit, #rightPit { 
+    width: 96px; 
+    height: 100%; 
+    position: absolute; 
+    top: 0; 
+    background: rgba(255,255,255,0.2); 
+    border-radius: 10px; 
+    box-shadow: inset 0 6px 12px rgba(0,0,0,0.2); 
+    display: flex; 
+    align-items: center; 
+    justify-content: center; 
+    font-weight: bold; 
+    font-size: 16px; 
+    color: #fff; 
+    text-shadow: 0 1px 2px #000;
+  }
+  #leftPit { left: 0; }
+  #rightPit { right: 0; }
+  #result { 
+    margin-top: 14px; 
+    font-size: 18px; 
+    color: #fff;
+  }
+  #resetBtn {
+    margin-top: 20px;
+    padding: 10px 20px;
+    font-size: 16px;
+    background: #228b22;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  #resetBtn:hover {
+    background: #1e7a1e;
+  }
+  @media (max-width: 800px){ 
+    #board{width:96%; height:220px} 
+  }
+</style>
+</head>
+<body>
+<h1>Soccer Marble Game</h1>
+<h2 id="result"></h2>
+
+<div id="board">
+  <div id="leftPit">GOAL</div>
+  <div id="rightPit">GOAL</div>
+  <div id="marble"></div>
+</div>
+
+<button id="resetBtn">Reset</button>
+
+<script>
+let marble = document.getElementById("marble");
+let result = document.getElementById("result");
+let resetBtn = document.getElementById("resetBtn");
+let speed = 0;
+let gameActive = true;
+
+// Reset marble to center
+function resetMarble(){
+  marble.style.left = "348px";
+  speed = 0;
+  result.textContent = "";
+  gameActive = true;
+}
+
+// Inverted tilt: left click → right, right click → left
+document.getElementById("board").addEventListener("click", (e) => {
+  if(!gameActive) return;
+  let boardRect = e.currentTarget.getBoundingClientRect();
+  let clickX = e.clientX - boardRect.left;
+  if(clickX < boardRect.width / 2) speed += 2.5; // left click → right
+  else speed -= 2.5; // right click → left
+});
+
+// Game loop
+function gameLoop(){
+  if(gameActive){
+    let x = parseFloat(marble.style.left);
+    x += speed;
+    marble.style.left = x + "px";
+
+    speed *= 0.98;
+
+    // Opposite side wins
+    if(x <= 10){ result.textContent = "Right Wins!"; speed = 0; gameActive = false; }
+    if(x >= 696){ result.textContent = "Left Wins!"; speed = 0; gameActive = false; }
+  }
+  requestAnimationFrame(gameLoop);
+}
+
+// Reset button
+resetBtn.addEventListener("click", resetMarble);
+
+resetMarble();
+gameLoop();
+</script>
+
+</body>
+</html>
